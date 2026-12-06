@@ -1,0 +1,6 @@
+{
+  "name": "BizMate AI",
+  "description": "Multi-tenant AI-powered business operations, CRM, inventory, and human-governed automation workspace for electronics retailers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
