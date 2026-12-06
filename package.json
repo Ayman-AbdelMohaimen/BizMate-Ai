@@ -6,7 +6,8 @@
   "description": "Multi-tenant AI-powered business operations, CRM, inventory, and human-governed automation workspace for electronics retailers.",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "vite build && npm run build:api",
+    "build:api": "esbuild src/server/vercel-handler.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.mjs",
     "start": "NODE_ENV=production tsx server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

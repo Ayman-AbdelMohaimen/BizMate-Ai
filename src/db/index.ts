@@ -78,9 +78,11 @@ export async function ensureDbReady(): Promise<BizMateDb> {
   }
 
   // Lazy-load embedded PostgreSQL (PGlite) only in local dev/test so Vercel never bundles WASM
+  const pglitePkg = '@electric-sql/' + 'pglite';
+  const drizzlePglitePkg = 'drizzle-orm/' + 'pglite';
   const [{ PGlite: PGliteCtor }, { drizzle: drizzlePglite }] = await Promise.all([
-    import('@electric-sql/pglite'),
-    import('drizzle-orm/pglite'),
+    import(/* @vite-ignore */ pglitePkg) as Promise<{ PGlite: typeof PGlite }>,
+    import(/* @vite-ignore */ drizzlePglitePkg) as Promise<{ drizzle: (c: PGlite, o: { schema: typeof schema }) => PgliteDatabase<typeof schema> }>,
   ]);
 
   const dataDir =
@@ -178,9 +180,11 @@ export async function resetEmbeddedDatabaseForTests(): Promise<void> {
   if (global._pgliteClient) {
     await global._pgliteClient.close();
   }
+  const pglitePkg = '@electric-sql/' + 'pglite';
+  const drizzlePglitePkg = 'drizzle-orm/' + 'pglite';
   const [{ PGlite: PGliteCtor }, { drizzle: drizzlePglite }] = await Promise.all([
-    import('@electric-sql/pglite'),
-    import('drizzle-orm/pglite'),
+    import(/* @vite-ignore */ pglitePkg) as Promise<{ PGlite: typeof PGlite }>,
+    import(/* @vite-ignore */ drizzlePglitePkg) as Promise<{ drizzle: (c: PGlite, o: { schema: typeof schema }) => PgliteDatabase<typeof schema> }>,
   ]);
   global._pgliteClient = new PGliteCtor();
   global._bizmateDb = drizzlePglite(global._pgliteClient, { schema });

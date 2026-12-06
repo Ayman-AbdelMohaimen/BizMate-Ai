@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import { app, ensureMigrations } from '../server.ts';
-import { DatabaseNotConfiguredError, ensureDbReady } from '../src/db/index.ts';
-import { env } from '../src/server/env.ts';
+import { app, ensureMigrations } from '../../server.ts';
+import { DatabaseNotConfiguredError, ensureDbReady } from '../db/index.ts';
+import { env } from './env.ts';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   try {
