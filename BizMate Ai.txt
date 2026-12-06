@@ -1,0 +1,43 @@
+BizMate AI
+
+https://github.com/Ayman-AbdelMohaimen/BizMate-Ai
+
+محتاج Engineering Execution Prompt تسلّمه للـ Coding Agent، فيفهم المنتج، يراجع فولدر Docs، يخطط المعمارية، وبعدها ينفّذ الكود فعليًا لحد ما يبقى عندك تطبيق شغال وقابل للنشر، مش مجرد UI أو Prototype.
+هنضيف الأتي
+عربي/ انجليزي
+لايت / دارك 
+Futuristic design, and Space gaming spirte
+Gaming mode or wallet
+
+Tune
+نشغل Skill design  علشان ل AI Slop
+
+
+يمكننا تفعيل 4 ملفات إضافية من الحزمة لرفع القيمة التجارية للمشروع أمام الجمهور والمستثمرين/الشركاء:
+
+02-SaaS-Pricing-Calculator.md: لتحديد أسعار باقات Starter وGrowth وBusiness بناءً على تكلفة استهلاك Gemini API وهامش الربح المستهدف لمتاجر الإلكترونيات.
+
+01-90-Day-GTM-Planner.md: لتحويل خطة الـ Pilot (من الأسبوع 1 إلى 6 مع 3–5 متاجر) إلى جدول تنفيذ يومي وأسبوعي بمؤشرات نجاح قابلة للقياس.
+
+03-ICP-Profile-Prompt.md: لتدقيق مواصفات العميل المثالي (متجر إلكترونيات بحجم طلبات يومي معين وفريق مبيعات صغير يعاني من ضغط الرسائل).
+
+04-Incubator-QA-Database.md: لتجهيز إجابات جاهزة لأصعب أسئلة الجمهور والمستثمرين أثناء اللايف (مثل: ماذا لو أخطأ الذكاء الاصطناعي في السعر؟ وكيف تضمن خصوصية بيانات كل متجر؟).
+
+ده اللي في جوجل Page  سكرين شوت&#x20;
+
+كمان عايز منك دلوقتي دول بس كملفات md  في ملف مضغوط zip
+
+"
+
+- UX & Design System
+- BRD
+- PRD
+- MVP Scope Matrix
+- SaaS Pricing Calculator
+- 90-Day GTM Planner
+
+"
+
+&#x20;وعايز نعمل سوا Brainstorming  للحتة لانها مش عجباني و عايزين بدايل افضل تتماش مع ساسيتنا في الجرين كود&#x20;
+
+- Automation: n8n عبر Signed Webhooks

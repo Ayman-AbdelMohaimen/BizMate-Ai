@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="148" viewBox="0 0 180 148" fill="none" direction="ltr">
+  <defs>
+    <linearGradient id="bm-sd-grad" x1="58" y1="12" x2="122" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+  <rect x="58" y="10" width="64" height="64" rx="18" fill="#0A0D1E" stroke="url(#bm-sd-grad)" stroke-opacity="0.45" stroke-width="1.5"/>
+  <ellipse cx="90" cy="44" rx="23" ry="9.5" transform="rotate(-24 90 44)" stroke="url(#bm-sd-grad)" stroke-width="2" opacity="0.85"/>
+  <path d="M90 21L106 57H98L94.5 48.8H85.5L82 57H74L90 21ZM92.2 42.6L90 37.1L87.8 42.6H92.2Z" fill="url(#bm-sd-grad)"/>
+  <circle cx="108" cy="33" r="2.5" fill="#22D3EE"/>
+  <text x="90" y="106" text-anchor="middle" fill="#F8FAFC" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.5">BizMate <tspan fill="url(#bm-sd-grad)">AI</tspan></text>
+  <text x="90" y="128" text-anchor="middle" fill="#94A3B8" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="11" font-weight="500" letter-spacing="0.6">BUILD · AUTOMATE · GROW</text>
+</svg>

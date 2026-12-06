@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '../env.ts';
 import { GeminiLLMProvider } from './providers/gemini-provider.ts';
 import { renderPromptTemplate } from './templates.ts';
 import type {
@@ -12,7 +13,7 @@ import type {
   PromptTemplateDefinition,
 } from './types.ts';
 
-const DEFAULT_MODEL = process.env.BIZMATE_AI_MODEL || 'gemini-4-hydrogen';
+const DEFAULT_MODEL = env.BIZMATE_AI_MODEL || 'gemini-2.5-flash';
 
 const DEFAULT_ROUTES: Record<ModelProfileId, ModelRouteConfig> = {
   support_realtime: {
@@ -150,17 +151,29 @@ export class AIServiceRouter {
 
     let lastError: unknown;
     for (let attempt = 0; attempt <= route.maxRetries; attempt++) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        return await provider.generate({
-          model: route.model,
-          systemInstruction: params.systemInstruction,
-          turns: params.turns,
-          thinkingLevel: route.thinkingLevel,
-          tools: params.tools,
-          expectJson: params.expectJson,
-          responseJsonSchema: params.responseJsonSchema,
-        });
+        const result = await Promise.race([
+          provider.generate({
+            model: route.model,
+            systemInstruction: params.systemInstruction,
+            turns: params.turns,
+            thinkingLevel: route.thinkingLevel,
+            tools: params.tools,
+            expectJson: params.expectJson,
+            responseJsonSchema: params.responseJsonSchema,
+          }),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error(`AI provider timeout after ${route.timeoutMs}ms`)),
+              route.timeoutMs
+            );
+          }),
+        ]);
+        if (timer) clearTimeout(timer);
+        return result;
       } catch (err) {
+        if (timer) clearTimeout(timer);
         lastError = err;
         if (attempt < route.maxRetries && isTransientError(err)) {
           const delayMs = 400 * Math.pow(2, attempt);

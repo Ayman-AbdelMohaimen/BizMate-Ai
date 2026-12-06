@@ -14,6 +14,7 @@ export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   uid: text('uid').notNull().unique(),
   email: text('email').notNull(),
+  passwordHash: text('password_hash').notNull().default(''),
   displayName: text('display_name').notNull().default(''),
   language: text('language').notNull().default('en'),
   theme: text('theme').notNull().default('dark'),
@@ -28,6 +29,7 @@ export const tenants = pgTable('tenants', {
   industry: text('industry').notNull().default('electronics_retail'),
   currency: text('currency').notNull().default('EGP'),
   plan: text('plan').notNull().default('growth'),
+  subscriptionStatus: text('subscription_status').notNull().default('pilot'),
   monthlyTokenLimit: integer('monthly_token_limit').notNull().default(500000),
   delayThresholdHours: integer('delay_threshold_hours').notNull().default(48),
   isSampleData: boolean('is_sample_data').notNull().default(false),
@@ -42,8 +44,7 @@ export const memberships = pgTable(
     tenantId: integer('tenant_id')
       .references(() => tenants.id, { onDelete: 'cascade' })
       .notNull(),
-    userId: integer('user_id')
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
     invitedEmail: text('invited_email').notNull(),
     memberName: text('member_name').notNull().default(''),
     role: text('role').notNull().default('support'),
@@ -51,9 +52,28 @@ export const memberships = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [
+    uniqueIndex('uq_memberships_tenant_email').on(table.tenantId, table.invitedEmail),
     index('idx_memberships_tenant').on(table.tenantId),
     index('idx_memberships_user').on(table.userId),
   ]
+);
+
+export const channelConnections = pgTable(
+  'channel_connections',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    channel: text('channel').notNull().default('whatsapp'),
+    provider: text('provider').notNull().default('native_adapter'),
+    externalAccountId: text('external_account_id').notNull().default(''),
+    status: text('status').notNull().default('unconfigured'),
+    configJson: text('config_json').notNull().default('{}'),
+    lastEventAt: timestamp('last_event_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_channels_tenant').on(table.tenantId)]
 );
 
 export const products = pgTable(
@@ -79,7 +99,7 @@ export const products = pgTable(
   },
   (table) => [
     uniqueIndex('uq_products_tenant_sku').on(table.tenantId, table.sku),
-    index('idx_products_tenant').on(table.tenantId),
+    index('idx_products_tenant').on(table.tenantId, table.isActive),
   ]
 );
 
@@ -101,7 +121,30 @@ export const knowledgeSources = pgTable(
     updatedBy: text('updated_by').notNull().default('system'),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_knowledge_tenant').on(table.tenantId)]
+  (table) => [index('idx_knowledge_tenant').on(table.tenantId, table.status)]
+);
+
+export const knowledgeChunks = pgTable(
+  'knowledge_chunks',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    sourceId: integer('source_id')
+      .references(() => knowledgeSources.id, { onDelete: 'cascade' })
+      .notNull(),
+    chunkIndex: integer('chunk_index').notNull().default(0),
+    locale: text('locale').notNull().default('en'),
+    chunkText: text('chunk_text').notNull(),
+    status: text('status').notNull().default('published'),
+    embeddingJson: text('embedding_json').notNull().default('[]'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_kb_chunks_tenant_status').on(table.tenantId, table.status),
+    index('idx_kb_chunks_source').on(table.sourceId),
+  ]
 );
 
 export const customers = pgTable(
@@ -148,8 +191,30 @@ export const orders = pgTable(
   },
   (table) => [
     uniqueIndex('uq_orders_tenant_num').on(table.tenantId, table.orderNumber),
-    index('idx_orders_tenant').on(table.tenantId),
+    index('idx_orders_tenant').on(table.tenantId, table.status, table.orderedAt),
   ]
+);
+
+export const orderItems = pgTable(
+  'order_items',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    orderId: integer('order_id')
+      .references(() => orders.id, { onDelete: 'cascade' })
+      .notNull(),
+    productId: integer('product_id').references(() => products.id, {
+      onDelete: 'set null',
+    }),
+    sku: text('sku').notNull().default(''),
+    productName: text('product_name').notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    unitPrice: integer('unit_price').notNull().default(0),
+    lineTotal: integer('line_total').notNull().default(0),
+  },
+  (table) => [index('idx_order_items_tenant_order').on(table.tenantId, table.orderId)]
 );
 
 export const leads = pgTable(
@@ -172,7 +237,25 @@ export const leads = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_leads_tenant').on(table.tenantId)]
+  (table) => [index('idx_leads_tenant').on(table.tenantId, table.stage)]
+);
+
+export const leadStageHistory = pgTable(
+  'lead_stage_history',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    leadId: integer('lead_id')
+      .references(() => leads.id, { onDelete: 'cascade' })
+      .notNull(),
+    fromStage: text('from_stage').notNull(),
+    toStage: text('to_stage').notNull(),
+    changedBy: text('changed_by').notNull(),
+    changedAt: timestamp('changed_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_lead_history_tenant').on(table.tenantId, table.leadId)]
 );
 
 export const conversations = pgTable(
@@ -187,6 +270,7 @@ export const conversations = pgTable(
     }),
     customerName: text('customer_name').notNull(),
     channel: text('channel').notNull().default('web_chat'),
+    externalThreadId: text('external_thread_id').notNull().default(''),
     status: text('status').notNull().default('open'),
     assignedAgent: text('assigned_agent').notNull().default('support'),
     escalationReason: text('escalation_reason').notNull().default(''),
@@ -220,6 +304,49 @@ export const messages = pgTable(
   ]
 );
 
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    conversationId: integer('conversation_id').references(() => conversations.id, {
+      onDelete: 'set null',
+    }),
+    agentRole: text('agent_role').notNull(),
+    providerId: text('provider_id').notNull(),
+    model: text('model').notNull(),
+    status: text('status').notNull().default('completed'),
+    latencyMs: integer('latency_ms').notNull().default(0),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    correlationId: text('correlation_id').notNull(),
+    errorMessage: text('error_message').notNull().default(''),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_agent_runs_tenant').on(table.tenantId, table.createdAt)]
+);
+
+export const agentToolCalls = pgTable(
+  'agent_tool_calls',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    runId: integer('run_id')
+      .references(() => agentRuns.id, { onDelete: 'cascade' })
+      .notNull(),
+    toolName: text('tool_name').notNull(),
+    argsJson: text('args_json').notNull().default('{}'),
+    outcome: text('outcome').notNull().default('success'),
+    durationMs: integer('duration_ms').notNull().default(0),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_tool_calls_tenant_run').on(table.tenantId, table.runId)]
+);
+
 export const approvalRequests = pgTable(
   'approval_requests',
   {
@@ -241,11 +368,13 @@ export const approvalRequests = pgTable(
     status: text('status').notNull().default('pending'),
     decidedByEmail: text('decided_by_email').notNull().default(''),
     decisionNote: text('decision_note').notNull().default(''),
+    executionError: text('execution_error').notNull().default(''),
     expiresAt: timestamp('expires_at').notNull(),
     decidedAt: timestamp('decided_at'),
+    executedAt: timestamp('executed_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_approvals_tenant').on(table.tenantId)]
+  (table) => [index('idx_approvals_tenant').on(table.tenantId, table.status)]
 );
 
 export const auditEvents = pgTable(
@@ -266,7 +395,7 @@ export const auditEvents = pgTable(
     metadataJson: text('metadata_json').notNull().default('{}'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_audit_tenant').on(table.tenantId)]
+  (table) => [index('idx_audit_tenant').on(table.tenantId, table.createdAt)]
 );
 
 export const usageRecords = pgTable(
@@ -284,7 +413,7 @@ export const usageRecords = pgTable(
     correlationId: text('correlation_id').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_usage_tenant').on(table.tenantId)]
+  (table) => [index('idx_usage_tenant').on(table.tenantId, table.createdAt)]
 );
 
 export const webhookReceipts = pgTable(
@@ -294,12 +423,35 @@ export const webhookReceipts = pgTable(
     tenantId: integer('tenant_id')
       .references(() => tenants.id, { onDelete: 'cascade' })
       .notNull(),
-    idempotencyKey: text('idempotency_key').notNull().unique(),
+    idempotencyKey: text('idempotency_key').notNull(),
     eventType: text('event_type').notNull(),
     status: text('status').notNull().default('processed'),
     receivedAt: timestamp('received_at').defaultNow().notNull(),
   },
-  (table) => [index('idx_webhook_tenant').on(table.tenantId)]
+  (table) => [
+    uniqueIndex('uq_webhook_tenant_key').on(table.tenantId, table.idempotencyKey),
+    index('idx_webhook_tenant').on(table.tenantId),
+  ]
+);
+
+export const automationJobs = pgTable(
+  'automation_jobs',
+  {
+    id: serial('id').primaryKey(),
+    tenantId: integer('tenant_id')
+      .references(() => tenants.id, { onDelete: 'cascade' })
+      .notNull(),
+    jobType: text('job_type').notNull(),
+    payloadJson: text('payload_json').notNull().default('{}'),
+    status: text('status').notNull().default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(3),
+    lastError: text('last_error').notNull().default(''),
+    scheduledFor: timestamp('scheduled_for').defaultNow().notNull(),
+    completedAt: timestamp('completed_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_jobs_tenant_status').on(table.tenantId, table.status)]
 );
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -308,6 +460,7 @@ export const usersRelations = relations(users, ({ many }) => ({
 
 export const tenantsRelations = relations(tenants, ({ many }) => ({
   memberships: many(memberships),
+  channelConnections: many(channelConnections),
   products: many(products),
   knowledgeSources: many(knowledgeSources),
   customers: many(customers),
@@ -317,6 +470,7 @@ export const tenantsRelations = relations(tenants, ({ many }) => ({
   approvalRequests: many(approvalRequests),
   auditEvents: many(auditEvents),
   usageRecords: many(usageRecords),
+  automationJobs: many(automationJobs),
 }));
 
 export const membershipsRelations = relations(memberships, ({ one }) => ({

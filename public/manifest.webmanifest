@@ -1,0 +1,18 @@
+{
+  "name": "BizMate AI",
+  "short_name": "BizMate",
+  "description": "Multi-tenant AI-powered business operations, CRM, inventory, and human-governed automation workspace for electronics retailers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#060714",
+  "theme_color": "#7C3AED",
+  "icons": [
+    {
+      "src": "/assets/aistudio/BizMate_AI_Matrix_1_4a65e6e1.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

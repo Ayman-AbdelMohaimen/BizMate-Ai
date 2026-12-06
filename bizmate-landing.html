@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060a14">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BizMate AI">
+<title>BizMate AI — مساعد الأعمال الذكي لمتجرك</title>
+<meta name="description" content="BizMate AI: منصة واحدة للعملاء والمبيعات والعمليات والتقارير. وكلاء ذكاء اصطناعي يجيبون من بيانات متجرك الحقيقية عبر RAG، وتحكم بشري كامل.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"BizMate AI","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"ar","description":"مساعد الأعمال الذكي للشركات الصغيرة والمتوسطة: منصة واحدة للعملاء والمبيعات والعمليات والتقارير، بوكلاء ذكاء اصطناعي يجيبون من قاعدة البيانات الفعلية عبر RAG مع تحكم بشري.","author":{"@type":"Person","name":"Kamal Hamza","jobTitle":"AI Automation Engineer & Consultant"}}
+</script>
+<style>
+/* ===== GreenCode Mobile-First · em Units · Zero Bloat ===== */
+:root{
+  --space-2xs:.25em;--space-xs:.5em;--space-sm:.75em;--space-md:1em;--space-lg:1.5em;--space-xl:2em;--space-2xl:3em;
+  --radius-sm:.375em;--radius-md:.75em;--radius-lg:1.125em;--radius-pill:62.5em;--container-max:75em;
+  --bg:#060a14;--bg2:#0a1020;--panel:rgba(148,163,184,.055);--panel2:rgba(148,163,184,.09);
+  --border:rgba(139,92,246,.22);--border2:rgba(139,92,246,.4);
+  --violet:#8b5cf6;--violet2:#a78bfa;--cyan:#22d3ee;--green:#34d399;--amber:#fbbf24;--red:#f87171;--blue:#60a5fa;
+  --text:#e9ecf8;--muted:#9aa3c2;--muted2:#6b7699;
+  --grad:linear-gradient(135deg,#8b5cf6,#6366f1 55%,#22d3ee);
+  --shadow:0 1.25em 3.75em rgba(2,6,23,.6);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{font-size:100%;-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;font-size:1em;line-height:1.7;overflow-x:clip}
+img,svg,video{max-width:100%;height:auto}
+a{color:inherit;text-decoration:none}
+ul{list-style:none}
+.container{width:100%;max-width:var(--container-max);margin-inline:auto;padding-inline:var(--space-md)}
+.en{font-family:'Space Grotesk','Cairo',sans-serif}
+.glow{position:absolute;border-radius:50%;filter:blur(5.5em);opacity:.35;pointer-events:none;z-index:0}
+main section{position:relative;padding:clamp(3.5em,8vw,6em) 0}
+.sec-tag{display:inline-flex;align-items:center;gap:var(--space-xs);font-size:.82em;font-weight:700;color:var(--violet2);background:rgba(139,92,246,.12);border:1px solid var(--border);padding:.4em 1em;border-radius:var(--radius-pill);margin-bottom:1em}
+.sec-title{font-size:clamp(1.4em,2.5vw + .5em,2.4em);font-weight:900;line-height:1.4;max-width:47em}
+.sec-sub{color:var(--muted);max-width:45em;margin-top:var(--space-sm);font-size:clamp(.95em,1.2vw + .5em,1.08em)}
+.gtext{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-xs);min-height:2.75em;min-width:2.75em;font-weight:800;border-radius:.8125em;padding:.625em 1.25em;font-size:1em;font-family:inherit;cursor:pointer;border:1px solid transparent;transition:transform .22s,box-shadow .22s,background .22s,border-color .22s}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 .5em 1.6em rgba(139,92,246,.4)}
+.btn-primary:hover{transform:translateY(-.125em);box-shadow:0 .75em 2.1em rgba(139,92,246,.55)}
+.btn-ghost{border-color:var(--border);color:var(--text);background:var(--panel)}
+.btn-ghost:hover{border-color:var(--border2);background:var(--panel2)}
+
+/* ===== Header / Nav ===== */
+.nav{position:sticky;top:0;z-index:100;background:rgba(6,10,20,.82);backdrop-filter:blur(1em);border-bottom:1px solid rgba(139,92,246,.16)}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);padding:var(--space-sm) 0}
+.brand{display:flex;align-items:center;gap:.625em}
+.logo{width:2.625em;height:2.625em;border-radius:.8125em;background:var(--grad);display:grid;place-items:center;box-shadow:0 .375em 1.25em rgba(139,92,246,.45);flex:none}
+.brand b{font-size:1.1em;font-weight:900;display:block;line-height:1.25}
+.brand small{color:var(--muted);font-size:.68em;display:block;letter-spacing:.025em}
+.nav-links{display:none}
+.nav-links a{padding:.5em .8em;border-radius:var(--radius-md);font-size:.92em;font-weight:600;color:var(--muted);transition:background .2s,color .2s;display:inline-flex;align-items:center;min-height:2.75em}
+.nav-links a:hover{color:var(--text);background:var(--panel2)}
+.nav-actions{display:flex;gap:var(--space-xs);align-items:center}
+.nav-actions .btn-ghost{display:none}
+.menu-btn{display:grid;place-items:center;min-width:2.75em;min-height:2.75em;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-md);color:var(--text);font-size:1.1em;cursor:pointer;font-family:inherit}
+.mobile-menu{display:none;border-top:1px solid rgba(139,92,246,.16);padding:var(--space-sm) 0 var(--space-lg)}
+.mobile-menu.open{display:block}
+.mobile-menu a{display:flex;align-items:center;min-height:2.75em;padding:.4em;color:var(--muted);font-weight:600;border-bottom:1px dashed rgba(139,92,246,.12)}
+
+/* ===== Hero ===== */
+.hero{padding:clamp(3.75em,9vw,6.9em) 0 var(--space-lg)}
+.hero-badge{display:inline-flex;align-items:center;gap:.55em;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);color:var(--green);font-size:.83em;font-weight:700;padding:.45em 1em;border-radius:var(--radius-pill);margin-bottom:var(--space-lg)}
+.hero-badge .dot{width:.5em;height:.5em;border-radius:50%;background:var(--green);box-shadow:0 0 0 .25em rgba(52,211,153,.18);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.4}}
+h1{font-size:clamp(1.75em,4vw + .5em,3em);font-weight:900;line-height:1.4}
+.hero .lead{color:var(--muted);font-size:clamp(.98em,1.2vw + .5em,1.13em);margin:1.1em 0 var(--space-lg);max-width:35em}
+.hero-ctas{display:flex;flex-direction:column;gap:var(--space-sm)}
+.hero-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-xs);margin-top:var(--space-xl)}
+.hstat{background:var(--panel);border:1px solid var(--border);border-radius:.875em;padding:.8em .5em;text-align:center}
+.hstat b{font-size:clamp(1.05em,1.5vw + .5em,1.4em);font-weight:900;display:block;font-family:'Space Grotesk','Cairo',sans-serif}
+.hstat span{font-size:.72em;color:var(--muted)}
+
+/* ===== Hero visual (mini dashboard) ===== */
+.hero-visual{margin-top:var(--space-lg);position:relative}
+.dash{background:linear-gradient(160deg,rgba(23,27,52,.92),rgba(10,14,30,.94));border:1px solid var(--border2);border-radius:1.375em;box-shadow:var(--shadow);padding:var(--space-md);position:relative}
+.dash-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-xs);padding-bottom:var(--space-sm);border-bottom:1px solid rgba(139,92,246,.16);margin-bottom:.875em;flex-wrap:wrap}
+.dash-head .t{display:flex;align-items:center;gap:.55em;font-weight:800;font-size:.92em}
+.dash-head .logo{width:1.875em;height:1.875em;border-radius:.5625em}
+.dash-head .demo{font-size:.66em;color:var(--muted);border:1px dashed rgba(148,163,184,.4);border-radius:var(--radius-pill);padding:.2em .65em}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em}
+.kpi{border-radius:.8em;padding:.7em .75em;border:1px solid rgba(148,163,184,.14);background:var(--panel)}
+.kpi small{display:block;color:var(--muted);font-size:.68em;margin-bottom:.2em}
+.kpi b{font-size:clamp(.86em,1.2vw + .5em,1.12em);font-family:'Space Grotesk','Cairo',sans-serif;font-weight:700}
+.kpi .up{font-size:.66em;font-weight:800;display:inline-block;margin-top:.2em;padding:.05em .55em;border-radius:var(--radius-pill)}
+.k-violet{box-shadow:inset 0 0 1.4em rgba(139,92,246,.14)}.k-violet b{color:var(--violet2)}.k-violet .up{color:var(--green);background:rgba(52,211,153,.12)}
+.k-blue{box-shadow:inset 0 0 1.4em rgba(96,165,250,.14)}.k-blue b{color:var(--blue)}.k-blue .up{color:var(--green);background:rgba(52,211,153,.12)}
+.k-green{box-shadow:inset 0 0 1.4em rgba(52,211,153,.13)}.k-green b{color:var(--green)}.k-green .up{color:var(--green);background:rgba(52,211,153,.12)}
+.k-amber{box-shadow:inset 0 0 1.4em rgba(251,191,36,.13)}.k-amber b{color:var(--amber)}.k-amber .up{color:var(--green);background:rgba(52,211,153,.12)}
+.chart-box{margin-top:var(--space-sm);background:var(--panel);border:1px solid rgba(148,163,184,.12);border-radius:.8em;padding:.75em .625em .35em}
+.legend{display:flex;gap:.9em;font-size:.68em;color:var(--muted);margin-bottom:.25em}
+.legend i{width:.55em;height:.55em;border-radius:.2em;display:inline-block;margin-inline-end:.3em}
+.insight{margin-top:var(--space-sm);border-radius:.8em;padding:.75em .875em;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.07));border:1px solid var(--border)}
+.insight .tag{font-size:.7em;font-weight:800;color:var(--violet2);display:flex;align-items:center;gap:.4em;margin-bottom:.4em}
+.insight p{font-size:.78em;color:var(--text)}
+.insight p+p{margin-top:.4em;color:var(--muted)}
+.chip-f{display:inline-block;font-size:.63em;font-weight:800;padding:.1em .55em;border-radius:var(--radius-pill);margin-inline-start:.35em}
+.chip-fact{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.chip-guess{background:rgba(251,191,36,.13);color:var(--amber);border:1px solid rgba(251,191,36,.3)}
+.float-card{width:100%;margin-top:var(--space-sm);background:rgba(13,18,38,.96);border:1px solid var(--border2);border-radius:1em;box-shadow:0 1.1em 3.1em rgba(2,6,23,.7);padding:.8em}
+.fc-head{display:flex;align-items:center;gap:.5em;font-size:.8em;font-weight:800;margin-bottom:.55em}
+.fc-head .bot{width:1.625em;height:1.625em;border-radius:.55em;background:var(--grad);display:grid;place-items:center;font-size:.8em;flex:none}
+.fc-head .on{margin-inline-start:auto;font-size:.62em;color:var(--green)}
+.bub{border-radius:.75em;padding:.5em .7em;font-size:.75em;margin-bottom:.4em;line-height:1.65}
+.bub.user{background:var(--panel2);border:1px solid rgba(148,163,184,.18);margin-inline-start:1.4em}
+.bub.bot{background:rgba(139,92,246,.16);border:1px solid var(--border)}
+.src{font-size:.62em;color:var(--cyan);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.3);border-radius:var(--radius-pill);padding:.15em .55em;display:inline-block;margin-top:.2em}
+
+/* ===== Trust bar ===== */
+.trustbar{border-top:1px solid rgba(139,92,246,.16);border-bottom:1px solid rgba(139,92,246,.16);background:rgba(139,92,246,.05);padding:var(--space-md) 0}
+.trustbar .container{display:flex;flex-direction:column;gap:.85em;align-items:flex-start}
+.tb-item{display:flex;align-items:center;gap:.5em;font-size:.8em;font-weight:700;color:var(--muted)}
+.tb-item b{color:var(--text)}
+.tb-item .ic{width:1.75em;height:1.75em;border-radius:.55em;background:var(--panel2);border:1px solid var(--border);display:grid;place-items:center;font-size:.85em;flex:none}
+.tb-slogan{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.9em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* ===== Sections: cards & grids ===== */
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-md);margin-top:2.375em}
+.card{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:var(--radius-lg);padding:1.625em 1.375em;transition:transform .25s,border-color .25s,background .25s;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-.25em);border-color:var(--border2);background:var(--panel2)}
+.card .ic{width:2.875em;height:2.875em;border-radius:.875em;display:grid;place-items:center;font-size:1.3em;margin-bottom:1em;background:var(--panel2);border:1px solid var(--border)}
+.card h3{font-size:1.06em;font-weight:800;margin-bottom:.5em}
+.card p{color:var(--muted);font-size:.9em}
+.card.red .ic{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.35)}
+.card.vio .ic{background:rgba(139,92,246,.13);border-color:var(--border2)}
+.card.cy .ic{background:rgba(34,211,238,.11);border-color:rgba(34,211,238,.35)}
+.card.gr .ic{background:rgba(52,211,153,.11);border-color:rgba(52,211,153,.35)}
+.card.am .ic{background:rgba(251,191,36,.11);border-color:rgba(251,191,36,.35)}
+.sol-banner{margin-top:2.375em;background:linear-gradient(135deg,rgba(139,92,246,.16),rgba(34,211,238,.08));border:1px solid var(--border2);border-radius:var(--radius-lg);padding:1.375em 1.625em;display:flex;align-items:center;gap:var(--space-md);flex-wrap:wrap}
+.sol-banner .ic{width:2.875em;height:2.875em;border-radius:.875em;background:var(--grad);display:grid;place-items:center;font-size:1.3em;flex:none}
+.sol-banner b{font-size:1.02em}
+.sol-banner span{color:var(--muted);font-size:.9em}
+.agent .num{position:absolute;top:.875em;inset-inline-end:1em;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1em;color:rgba(148,163,184,.35)}
+.agent .tags{display:flex;gap:var(--space-2xs);flex-wrap:wrap;margin-top:.875em}
+.agent .tags span{font-size:.68em;font-weight:700;padding:.19em .7em;border-radius:var(--radius-pill);background:var(--panel2);border:1px solid rgba(148,163,184,.2);color:var(--muted)}
+
+/* ===== How it works ===== */
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-md);margin-top:2.75em}
+.step{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:var(--radius-lg);padding:1.5em 1.25em;position:relative}
+.step .n{width:2.75em;height:2.75em;border-radius:.8em;background:var(--grad);color:#fff;font-weight:900;font-size:1.1em;display:grid;place-items:center;margin-bottom:.875em;box-shadow:0 .375em 1.1em rgba(139,92,246,.4);font-family:'Space Grotesk',sans-serif}
+.step h3{font-size:.95em;font-weight:800;margin-bottom:.375em}
+.step p{color:var(--muted);font-size:.86em}
+.step:after{display:none}
+.flow{margin-top:var(--space-lg);background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.375em}
+.flow h3{font-size:.92em;font-weight:800;margin-bottom:1em;color:var(--violet2)}
+.flow-chips{display:flex;align-items:center;gap:.55em;flex-wrap:wrap;justify-content:flex-start}
+.fchip{background:var(--panel2);border:1px solid rgba(148,163,184,.22);border-radius:.75em;padding:.5em .95em;font-size:.83em;font-weight:700;white-space:nowrap}
+.fchip.hot{background:rgba(139,92,246,.15);border-color:var(--border2);color:var(--violet2)}
+.farrow{color:var(--violet2);font-weight:900}
+
+/* ===== Live preview ===== */
+.preview-wrap{margin-top:2.75em;background:linear-gradient(160deg,rgba(23,27,52,.85),rgba(10,14,30,.92));border:1px solid var(--border2);border-radius:1.5em;box-shadow:var(--shadow);padding:clamp(1em,2vw,1.875em)}
+.pv-top{display:flex;align-items:center;gap:.625em;margin-bottom:1em;flex-wrap:wrap}
+.pv-tabs{display:flex;gap:var(--space-2xs);flex-wrap:wrap}
+.pv-tab{font-size:.72em;font-weight:700;padding:.375em .875em;border-radius:var(--radius-pill);border:1px solid rgba(148,163,184,.18);color:var(--muted)}
+.pv-tab.on{background:rgba(139,92,246,.18);border-color:var(--border2);color:var(--violet2)}
+.pv-demo{font-size:.66em;color:var(--muted);border:1px dashed rgba(148,163,184,.4);border-radius:var(--radius-pill);padding:.25em .75em;margin-inline-start:auto}
+.pv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-sm)}
+.pv-kpi{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:.875em;padding:1em}
+.pv-kpi small{color:var(--muted);font-size:.72em;display:block}
+.pv-kpi b{font-size:1.25em;font-family:'Space Grotesk','Cairo',sans-serif}
+.pv-kpi .up{font-size:.7em;color:var(--green);font-weight:800}
+.pv-bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-sm);margin-top:var(--space-sm)}
+.pv-panel{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:.875em;padding:1em}
+.pv-panel h4{font-size:.85em;font-weight:800;margin-bottom:.625em}
+.approval{display:flex;align-items:center;justify-content:space-between;gap:.625em;background:var(--panel2);border:1px solid rgba(148,163,184,.16);border-radius:.7em;padding:.625em .8em;margin-bottom:.5em;flex-wrap:wrap}
+.approval .a-t{font-size:.8em;font-weight:700}
+.approval .a-s{font-size:.68em;color:var(--muted);display:block}
+.btn-mini{font-size:.7em;font-weight:800;padding:.3em .875em;border-radius:var(--radius-pill);display:inline-block}
+.btn-ok{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.35)}
+.btn-no{background:rgba(248,113,113,.12);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.audit{font-size:.72em;color:var(--muted);border-inline-start:.125em solid rgba(139,92,246,.4);padding-inline-start:.75em;margin-bottom:.625em}
+.audit b{color:var(--text)}
+/* ===== Pricing ===== */
+.plans{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-md);margin-top:2.75em}
+.plan{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:1.25em;padding:1.75em 1.5em;position:relative;display:flex;flex-direction:column}
+.plan.hot{background:linear-gradient(160deg,rgba(139,92,246,.18),rgba(34,211,238,.07));border-color:var(--border2);box-shadow:0 1em 3em rgba(139,92,246,.25)}
+.plan .hot-tag{position:absolute;top:-.8em;inset-inline-start:50%;transform:translateX(50%);background:var(--grad);color:#fff;font-size:.72em;font-weight:800;padding:.3em 1.1em;border-radius:var(--radius-pill);white-space:nowrap}
+.plan h3{font-size:1.15em;font-weight:900}
+.plan .who{color:var(--muted);font-size:.82em;margin-bottom:.875em}
+.plan .price{font-size:.85em;font-weight:800;color:var(--violet2);background:rgba(139,92,246,.12);border:1px dashed var(--border2);border-radius:.75em;padding:.625em .875em;margin-bottom:1.1em;text-align:center}
+.plan ul{margin-bottom:1.375em;flex:1}
+.plan ul li{font-size:.88em;color:var(--muted);padding:.4em 0;display:flex;gap:.55em;align-items:flex-start}
+.plan ul li:before{content:'✓';color:var(--green);font-weight:900;flex:none}
+
+/* ===== Pilot timeline ===== */
+.pilot{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-lg);margin-top:2.875em;position:relative}
+.pilot:before{display:none}
+.pstep{text-align:center;padding:0 .5em;position:relative}
+.pstep .pdot{width:3.25em;height:3.25em;border-radius:50%;background:var(--bg2);border:.125em solid var(--violet);display:grid;place-items:center;font-size:1.25em;margin:0 auto 1em;position:relative;z-index:2;box-shadow:0 0 0 .375em rgba(139,92,246,.12)}
+.pstep h3{font-size:.95em;font-weight:800;margin-bottom:.375em}
+.pstep p{font-size:.8em;color:var(--muted)}
+
+/* ===== FAQ ===== */
+.faq{max-width:51em;margin:2.5em auto 0}
+.faq details{background:var(--panel);border:1px solid rgba(148,163,184,.14);border-radius:.875em;margin-bottom:var(--space-sm)}
+.faq summary{padding:1.1em 1.375em;font-weight:800;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);min-height:2.75em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:'+';font-size:1.3em;color:var(--violet2);font-weight:900;transition:transform .25s}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq details p{padding:0 1.375em 1.25em;color:var(--muted);font-size:.92em}
+
+/* ===== CTA + Footer ===== */
+.cta-box{background:linear-gradient(135deg,rgba(139,92,246,.2),rgba(34,211,238,.1));border:1px solid var(--border2);border-radius:1.625em;padding:clamp(1.875em,5vw,3.5em);text-align:center;box-shadow:var(--shadow)}
+.cta-box h2{font-size:clamp(1.5em,3.4vw,2.3em);font-weight:900;margin-bottom:.6em}
+.cta-box p{color:var(--muted);max-width:40em;margin:0 auto 1.625em}
+.cta-actions{display:flex;flex-direction:column;gap:var(--space-sm);align-items:stretch}
+footer{border-top:1px solid rgba(139,92,246,.16);padding:var(--space-xl) 0 var(--space-lg);background:rgba(10,14,30,.5)}
+.f-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1.875em;margin-bottom:1.75em}
+.f-grid h3{font-size:.9em;font-weight:800;margin-bottom:.75em}
+.f-grid a,.f-grid p{display:block;color:var(--muted);font-size:.85em;padding:.25em 0}
+.f-grid a:hover{color:var(--violet2)}
+.f-bottom{border-top:1px dashed rgba(148,163,184,.18);padding-top:1.1em;display:flex;justify-content:space-between;gap:var(--space-sm);flex-wrap:wrap;font-size:.78em;color:var(--muted2)}
+.note-ph{font-size:.7em;color:var(--muted2);border:1px dashed rgba(148,163,184,.35);border-radius:var(--radius-sm);padding:.125em .625em;display:inline-block}
+
+/* ===== Reveal & a11y ===== */
+.reveal{opacity:0;transform:translateY(1.5em);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+:focus-visible{outline:.125em solid var(--violet2);outline-offset:.125em}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+
+/* ===== GreenCode Breakpoints: sm 40em · md 48em · lg 64em · xl 80em ===== */
+@media (min-width:40em){
+  .hero-ctas{flex-direction:row}
+  .hero-ctas .btn{width:auto}
+  .hero-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pv-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cta-actions{flex-direction:row;justify-content:center}
+  .f-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (min-width:48em){
+  .container{padding-inline:var(--space-lg)}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pilot{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trustbar .container{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .mobile-menu a{border-bottom:none;display:inline-flex;width:100%}
+}
+@media (min-width:64em){
+  .nav-links{display:flex}
+  .nav-actions .btn-ghost{display:inline-flex}
+  .menu-btn,.mobile-menu{display:none}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(1.75em,4vw,3.5em);align-items:center}
+  .hero-visual{margin-top:0}
+  .float-card{position:absolute;inset-inline-start:-1.6em;bottom:2.1em;width:min(17.5em,84%);margin-top:0}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .step:after{display:block;content:'←';position:absolute;top:50%;inset-inline-start:-1.3em;transform:translateY(-50%);color:var(--violet2);font-weight:900}
+  .step:first-child:after{display:none}
+  .pilot{grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+  .pilot:before{display:block;content:'';position:absolute;top:1.625em;inset-inline:12%;height:.125em;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .plans{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pv-bottom{grid-template-columns:1.4fr 1fr}
+  .f-grid{grid-template-columns:1.4fr 1fr 1fr}
+}
+@media (min-width:80em){
+  .container{padding-inline:var(--space-md)}
+}
+</style>
+</head>
+<body id="top">
+<div class="glow" style="width:35em;height:35em;background:#7c3aed;top:-11em;inset-inline-start:-10em"></div>
+<div class="glow" style="width:29em;height:29em;background:#0ea5e9;top:15em;inset-inline-end:-11em;opacity:.22"></div>
+
+<header class="nav">
+  <div class="container">
+    <div class="nav-inner">
+      <a class="brand" href="#top" aria-label="BizMate AI — الرئيسية">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L22 20H2L12 2Z" fill="#fff" opacity=".95"/><path d="M12 9L17 18H7L12 9Z" fill="#8b5cf6"/></svg></span>
+        <span><b>BizMate AI</b><small class="en">YOUR BUSINESS COPILOT</small></span>
+      </a>
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <a href="#problem">المشكلة</a>
+        <a href="#solution">الحل</a>
+        <a href="#agents">الوكلاء</a>
+        <a href="#how">آلية العمل</a>
+        <a href="#trust">الأمان</a>
+        <a href="#pricing">الباقات</a>
+        <a href="#faq">الأسئلة</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost" href="bizmate-hub.html">دورة حياة المشروع</a>
+        <a class="btn btn-primary" href="#cta">احجز تجربة</a>
+        <button class="menu-btn" id="menuBtn" aria-label="فتح القائمة" aria-expanded="false">☰</button>
+      </div>
+    </div>
+    <nav class="mobile-menu" id="mobileMenu" aria-label="قائمة الموبايل">
+      <a href="#problem">المشكلة</a>
+      <a href="#solution">الحل</a>
+      <a href="#agents">الوكلاء الخمسة</a>
+      <a href="#how">آلية العمل</a>
+      <a href="#preview">تجربة اللايف</a>
+      <a href="#trust">الثقة والأمان</a>
+      <a href="#stack">التقنية</a>
+      <a href="#pricing">الباقات</a>
+      <a href="bizmate-hub.html">دورة حياة المشروع (PRD والخطة)</a>
+      <a href="#cta">احجز تجربة</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-badge"><span class="dot"></span> MVP جاهز — نبحث عن 3 إلى 5 متاجر شريكة للـ Pilot</span>
+      <h1>مساعد أعمال ذكي <span class="gtext">يفهم بيانات متجرك</span> ويرد نيابة عنك</h1>
+      <p class="lead">منصة واحدة للعملاء والمبيعات والعمليات والتقارير. كل إجابة تأتي من قاعدة البيانات الفعلية عبر RAG — وليس من تخمين النموذج — والإجراءات الحساسة لا تُنفذ بدون موافقتك.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#cta">ابدأ تجربة الـ Pilot ←</a>
+        <a class="btn btn-ghost" href="#how">كيف يعمل؟</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><b class="gtext">5</b><span>وكلاء AI متخصصون</span></div>
+        <div class="hstat"><b class="gtext">24/7</b><span>رد فوري للعملاء</span></div>
+        <div class="hstat"><b class="gtext">100%</b><span>إجابات من بياناتك</span></div>
+        <div class="hstat"><b class="gtext">1</b><span>Dashboard موحد</span></div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="dash">
+        <div class="dash-head">
+          <div class="t"><span class="logo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L22 20H2L12 2Z" fill="#fff"/></svg></span> BizMate AI · Dashboard</div>
+          <span class="demo">Sample Data · بيانات تجريبية</span>
+        </div>
+        <div class="kpis">
+          <div class="kpi k-violet"><small>المبيعات (ج.م)</small><b>248,500</b><span class="up">▲ 12%</span></div>
+          <div class="kpi k-blue"><small>الطلبات</small><b>312</b><span class="up">▲ 8%</span></div>
+          <div class="kpi k-green"><small>العملاء</small><b>1,184</b><span class="up">▲ 5%</span></div>
+          <div class="kpi k-amber"><small>Leads جديدة</small><b>47</b><span class="up">▲ 21%</span></div>
+        </div>
+        <div class="chart-box">
+          <div class="legend"><span><i style="background:#8b5cf6"></i>المبيعات</span><span><i style="background:#22d3ee"></i>الطلبات</span></div>
+          <svg viewBox="0 0 560 210" width="100%" aria-hidden="true">
+            <defs>
+              <linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".45"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient>
+              <linearGradient id="ln" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+            </defs>
+            <g stroke="rgba(148,163,184,.12)" stroke-width="1"><line x1="30" y1="40" x2="530" y2="40"/><line x1="30" y1="80" x2="530" y2="80"/><line x1="30" y1="120" x2="530" y2="120"/><line x1="30" y1="160" x2="530" y2="160"/></g>
+            <polygon fill="url(#gv)" points="30,146 113,114 196,128 279,92 362,105 445,65 528,38 528,190 30,190"/>
+            <polyline fill="none" stroke="url(#ln)" stroke-width="3" stroke-linecap="round" points="30,146 113,114 196,128 279,92 362,105 445,65 528,38"/>
+            <polyline fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 6" opacity=".7" points="30,160 113,130 196,140 279,110 362,124 445,90 528,68"/>
+            <g fill="#a78bfa"><circle cx="30" cy="146" r="4"/><circle cx="113" cy="114" r="4"/><circle cx="196" cy="128" r="4"/><circle cx="279" cy="92" r="4"/><circle cx="362" cy="105" r="4"/><circle cx="445" cy="65" r="4"/><circle cx="528" cy="38" r="5"/></g>
+            <g fill="#6b7699" font-size="11" font-family="Cairo,sans-serif" text-anchor="middle"><text x="30" y="205">السبت</text><text x="113" y="205">الأحد</text><text x="196" y="205">الاثنين</text><text x="279" y="205">الثلاثاء</text><text x="362" y="205">الأربعاء</text><text x="445" y="205">الخميس</text><text x="528" y="205">الجمعة</text></g>
+          </svg>
+        </div>
+        <div class="insight">
+          <div class="tag">💎 Business Insight — من الـ Analyst Agent</div>
+          <p><span class="chip-f chip-fact">بيانات فعلية</span> مبيعات الـ Laptops وصلت 62,000 ج.م هذا الأسبوع.</p>
+          <p><span class="chip-f chip-guess">افتراض AI</span> الطلب مرتبط بموسم الدراسة، ويُنصح بزيادة المخزون.</p>
+        </div>
+      </div>
+      <div class="float-card">
+        <div class="fc-head"><span class="bot">🤖</span> AI Chat · Support Agent <span class="on">● Online</span></div>
+        <div class="bub user">هل عندكم Laptop 15" Pro؟ وكام سعره؟</div>
+        <div class="bub bot">نعم متوفر. السعر <b>21,900 ج.م</b>، والمتاح 6 قطع، والتوصيل خلال 2–3 أيام.<br><span class="src">المصدر: products + inventory</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TRUST BAR ================= -->
+<aside class="trustbar" aria-label="مميزات المنصة">
+  <div class="container">
+    <span class="tb-item"><span class="ic">🛡</span><span><b>Multi-Tenant</b> &amp; Secure</span></span>
+    <span class="tb-item"><span class="ic">🤖</span><span><b>AI Agents</b> — 5 وكلاء متخصصين</span></span>
+    <span class="tb-item"><span class="ic">📊</span><span><b>Real-time</b> Analytics</span></span>
+    <span class="tb-item"><span class="ic">⚡</span><span><b>Powered by</b> Next.js + Supabase + n8n</span></span>
+    <span class="tb-slogan en">Build. Automate. Grow.</span>
+  </div>
+</aside>
+<!-- ================= PROBLEM ================= -->
+<section id="problem">
+  <div class="container">
+    <span class="sec-tag">⚠ المشكلة</span>
+    <h2 class="sec-title">أصحاب المتاجر <span style="color:var(--red)">يخسرون الوقت والمبيعات</span> كل يوم</h2>
+    <p class="sec-sub">في كل متجر صغير أو متوسط تتكرر نفس الحلقة: العميل ينتظر، والبيانات مشتتة، والقرار يأتي بالتخمين.</p>
+    <div class="grid g3">
+      <article class="card red reveal"><div class="ic">🕐</div><h3>رد متأخر</h3><p>العملاء يسألون عن السعر والتوفر في أي وقت — والفريق غير متاح 24/7. كل ساعة تأخير قد تعني عميلاً اشترى من مكان آخر.</p></article>
+      <article class="card am reveal"><div class="ic">🗂</div><h3>بيانات مشتتة</h3><p>الطلبات والمخزون والعملاء في Excel وWhatsApp ودفاتر منفصلة. لا يوجد مصدر حقيقة واحد يجيب سؤال «إيه اللي حاصل في متجري؟».</p></article>
+      <article class="card red reveal"><div class="ic">🎲</div><h3>قرارات بالتخمين</h3><p>لا توجد رؤية يومية واضحة عن المبيعات والطلبات المتأخرة، فتُتخذ قرارات المخزون والتسعير بدون أرقام تدعمها.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SOLUTION ================= -->
+<section id="solution" style="background:linear-gradient(180deg,transparent,rgba(139,92,246,.05) 30%,transparent)">
+  <div class="container">
+    <span class="sec-tag">💡 الحل</span>
+    <h2 class="sec-title">BizMate AI: مساعد <span class="gtext">يفهم بيانات شركتك</span> فعلاً</h2>
+    <div class="grid g3">
+      <article class="card vio reveal"><div class="ic">📊</div><h3>Dashboard موحد</h3><p>المبيعات والطلبات والعملاء والـ Leads في مكان واحد — أرقام فعلية من قاعدة البيانات، لا تقديرات.</p></article>
+      <article class="card cy reveal"><div class="ic">🤖</div><h3>AI Agents متخصصة</h3><p>وكيل لكل وظيفة، بصلاحيات وأدوات (Tools) محددة بدقة — Support وSales وOperations وAnalyst وExecutive.</p></article>
+      <article class="card gr reveal"><div class="ic">✋</div><h3>تحكم بشري</h3><p>العمليات الحساسة — الاسترداد وتعديل الأسعار — تحتاج موافقة قبل التنفيذ، وكل خطوة مسجلة في Audit Log.</p></article>
+    </div>
+    <div class="sol-banner reveal">
+      <span class="ic">🔎</span>
+      <div><b>كل إجابة تأتي من قاعدة البيانات الفعلية عبر RAG</b><br><span>الاسترجاع من مصادر حقيقية فقط (المنتجات، المخزون، الطلبات، السياسات)، وأي افتراض من الـ AI يُعلَّم بوضوح كافتراض — وليس حقيقة.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= AGENTS ================= -->
+<section id="agents">
+  <div class="container">
+    <span class="sec-tag">🤖 الوكلاء</span>
+    <h2 class="sec-title">خمسة <span class="gtext">AI Agents</span> تعمل معاً — وكيل لكل وظيفة</h2>
+    <p class="sec-sub">كل وكيل له صلاحيات وأدوات محددة، ويرد بالعربية والإنجليزية، ويعرف حدوده: ما خرج عن السياسة يُحوَّل لموظف بشري.</p>
+    <div class="grid g3">
+      <article class="card cy agent reveal"><span class="num en">01</span><div class="ic">💬</div><h3>Support Agent</h3><p>يجيب عن المنتجات والأسعار والتوصيل وسياسات الاسترجاع من قاعدة البيانات — رد فوري على مدار الساعة.</p><div class="tags"><span>أسعار ومخزون</span><span>سياسات</span><span>Escalation</span></div></article>
+      <article class="card gr agent reveal"><span class="num en">02</span><div class="ic">📈</div><h3>Sales Agent</h3><p>يلتقط الـ Leads من المحادثات، يؤهّلها حسب الميزانية والاحتياج، ويقترح منتجات مكملة لرفع قيمة الطلب.</p><div class="tags"><span>تأهيل Leads</span><span>Upsell</span><span>فرص بيع</span></div></article>
+      <article class="card vio agent reveal"><span class="num en">03</span><div class="ic">📦</div><h3>Operations Agent</h3><p>يتتبع الطلبات، يكشف المتأخر منها، ويلخّص حالة العمليات اليومية بدون بحث يدوي في الجداول.</p><div class="tags"><span>تتبع الطلبات</span><span>تنبيهات</span></div></article>
+      <article class="card am agent reveal"><span class="num en">04</span><div class="ic">📊</div><h3>Analyst Agent</h3><p>تقارير يومية وأسبوعية وتوصيات مبنية على أرقامك — مع فصل واضح بين البيانات الفعلية والافتراض.</p><div class="tags"><span>تقارير</span><span>توصيات</span><span>اتجاهات</span></div></article>
+      <article class="card vio agent reveal"><span class="num en">05</span><div class="ic">👑</div><h3>Executive Agent</h3><p>ملخص صباحي للمالك: أهم الأرقام، الموافقات المعلقة، وما يحتاج قراراً اليوم — في دقيقتين.</p><div class="tags"><span>ملخص صباحي</span><span>موافقات</span></div></article>
+      <article class="card reveal" style="display:grid;place-items:center;text-align:center;background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.08));border-style:dashed"><div><div style="font-size:1.6em;margin-bottom:.5em">🧩</div><h3>Orchestrator واحد</h3><p style="font-size:.82em">جميع الوكلاء يشتغلون فوق نواة واحدة تدير الصلاحيات والأدوات والتسجيل — بلا فوضى.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HOW ================= -->
+<section id="how" style="background:linear-gradient(180deg,transparent,rgba(34,211,238,.045) 30%,transparent)">
+  <div class="container">
+    <span class="sec-tag">⚙ نموذج التشغيل</span>
+    <h2 class="sec-title">كيف يعمل <span class="gtext">BizMate AI</span>؟</h2>
+    <div class="steps">
+      <div class="step reveal"><span class="n">1</span><h3>ربط البيانات</h3><p>نضمن المنتجات والمخزون والطلبات والسياسات في مصدر حقيقة واحد.</p></div>
+      <div class="step reveal"><span class="n">2</span><h3>RAG</h3><p>الاسترجاع من المصادر الحقيقية فقط قبل أي إجابة.</p></div>
+      <div class="step reveal"><span class="n">3</span><h3>Agents</h3><p>الوكلاء ينفذون المهام عبر Tools محددة ومسجلة.</p></div>
+      <div class="step reveal"><span class="n">4</span><h3>Approval</h3><p>الإنسان يوافق على الإجراءات الحساسة قبل التنفيذ.</p></div>
+    </div>
+    <div class="flow reveal">
+      <h3>💬 مثال تنفيذي: رسالة عميل على WhatsApp</h3>
+      <div class="flow-chips">
+        <span class="fchip">WhatsApp</span><span class="farrow">←</span>
+        <span class="fchip">n8n Webhook موقّع</span><span class="farrow">←</span>
+        <span class="fchip hot">Orchestrator</span><span class="farrow">←</span>
+        <span class="fchip">Tools + DB</span><span class="farrow">←</span>
+        <span class="fchip hot">Gemini</span><span class="farrow">←</span>
+        <span class="fchip">الرد للعميل</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIVE PREVIEW ================= -->
+<section id="preview">
+  <div class="container">
+    <span class="sec-tag">🖥 تجربة اللايف</span>
+    <h2 class="sec-title">المتجر كله في <span class="gtext">شاشة واحدة</span></h2>
+    <p class="sec-sub">هذا شكل المنصة التي سيرى موظفو متجرك يومياً — أرقام فعلية من قاعدة البيانات، وتحليل AI منفصل عن البيانات ومعلَّم كافتراض.</p>
+    <div class="preview-wrap reveal">
+      <div class="pv-top">
+        <span class="logo" style="width:2.125em;height:2.125em;border-radius:.625em"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L22 20H2L12 2Z" fill="#fff"/></svg></span>
+        <b style="font-size:.95em">BizMate AI</b>
+        <div class="pv-tabs">
+          <span class="pv-tab on">Dashboard</span><span class="pv-tab">AI Chat</span><span class="pv-tab">CRM</span><span class="pv-tab">المنتجات</span><span class="pv-tab">الطلبات</span><span class="pv-tab">Leads</span><span class="pv-tab">التقارير</span>
+        </div>
+        <span class="pv-demo">Sample Data · بيانات تجريبية</span>
+      </div>
+      <div class="pv-grid">
+        <div class="pv-kpi k-violet" style="box-shadow:inset 0 0 1.6em rgba(139,92,246,.15)"><small>المبيعات (ج.م)</small><b style="color:var(--violet2)">248,500</b> <span class="up">▲ 12%</span></div>
+        <div class="pv-kpi k-blue" style="box-shadow:inset 0 0 1.6em rgba(96,165,250,.15)"><small>الطلبات</small><b style="color:var(--blue)">312</b> <span class="up">▲ 8%</span></div>
+        <div class="pv-kpi k-green" style="box-shadow:inset 0 0 1.6em rgba(52,211,153,.15)"><small>العملاء</small><b style="color:var(--green)">1,184</b> <span class="up">▲ 5%</span></div>
+        <div class="pv-kpi k-amber" style="box-shadow:inset 0 0 1.6em rgba(251,191,36,.15)"><small>Leads جديدة</small><b style="color:var(--amber)">47</b> <span class="up">▲ 21%</span></div>
+      </div>
+      <div class="pv-bottom">
+        <div class="pv-panel">
+          <h4>✋ الموافقات المعلقة (2) — لا إجراء حساس بدون موافقتك</h4>
+          <div class="approval"><div><span class="a-t">طلب استرداد #1042 · 4,200 ج.م</span><span class="a-s">اقترحه Support Agent: الجهاز به عيب مصنع</span></div><div style="display:flex;gap:.45em"><span class="btn-mini btn-ok">موافقة</span><span class="btn-mini btn-no">رفض</span></div></div>
+          <div class="approval"><div><span class="a-t">تعديل سعر: Smart Watch S2 · 3,900 ← 3,500 ج.م</span><span class="a-s">اقترحه Analyst Agent</span></div><div style="display:flex;gap:.45em"><span class="btn-mini btn-ok">موافقة</span><span class="btn-mini btn-no">رفض</span></div></div>
+          <h4 style="margin-top:1em">📜 Audit Log</h4>
+          <div class="audit"><b>10:42</b> — Support Agent أنشأ طلب الموافقة #1042</div>
+          <div class="audit"><b>10:44</b> — تم تنفيذ الاستعلام <span class="en" style="color:var(--cyan)">get_order_status</span></div>
+          <div class="audit" style="margin-bottom:0"><b>10:51</b> — المالك رفض تعديل السعر</div>
+        </div>
+        <div class="pv-panel">
+          <h4>🚀 Sales Pipeline — من Lead إلى فرصة بيع</h4>
+          <div class="approval"><div><span class="a-t">سارة — تبحث عن Laptop</span><span class="a-s">جديد</span></div><span class="btn-mini btn-ok">تأهيل</span></div>
+          <div class="approval"><div><span class="a-t">شركة النور — 10 أجهزة</span><span class="a-s">مؤهل</span></div><span class="btn-mini btn-ok">عرض سعر</span></div>
+          <div class="approval"><div><span class="a-t">كريم — Laptop 15" Pro</span><span class="a-s">تم البيع · 21,900 ج.م</span></div><span class="btn-mini btn-ok">فرصة بيع</span></div>
+          <p style="font-size:.72em;color:var(--muted);margin-top:.75em">💡 توصية Sales Agent: العميلة سارة بميزانية 22,000 ج.م — المقترح Laptop 15" Pro + حقيبة + Mouse.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ================= TRUST ================= -->
+<section id="trust" style="background:linear-gradient(180deg,transparent,rgba(139,92,246,.05) 30%,transparent)">
+  <div class="container">
+    <span class="sec-tag">🛡 الثقة والأمان</span>
+    <h2 class="sec-title">ذكاء اصطناعي <span class="gtext">تحت سيطرتك</span></h2>
+    <div class="grid g3">
+      <article class="card vio reveal"><div class="ic">🔐</div><h3>Multi-tenancy</h3><p>عزل كامل لبيانات كل شركة عبر RLS على مستوى قاعدة البيانات — لا تسرّب بين المتاجر أبداً.</p></article>
+      <article class="card cy reveal"><div class="ic">🔑</div><h3>RBAC</h3><p>صلاحيات حسب الدور لكل مستخدم: المالك والموظف والوكيل — كلٌّ يرى ويفعل ما يخصه فقط.</p></article>
+      <article class="card gr reveal"><div class="ic">📜</div><h3>Audit Logs</h3><p>كل استدعاء Tool وإجراء مسجّل بالوقت والفاعل — مراجعة كاملة لأي حدث في متجرك.</p></article>
+      <article class="card am reveal"><div class="ic">✋</div><h3>Approvals</h3><p>لا حذف ولا استرداد ولا تعديل أسعار بدون موافقة بشرية صريحة قبل التنفيذ.</p></article>
+      <article class="card vio reveal"><div class="ic">🏷</div><h3>فصل الحقيقة عن الافتراض</h3><p>الأرقام تأتي من قاعدة البيانات، وأي استنتاج من الـ AI يظهر بعلامة «افتراض» واضحة — لا خلط بينهما.</p></article>
+      <article class="card cy reveal"><div class="ic">↩</div><h3>تصعيد بشري ذكي</h3><p>أي طلب خارج السياسة يتحول تلقائياً لموظف مختص — العميل لا يبقى عالقاً مع بوت.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STACK ================= -->
+<section id="stack">
+  <div class="container">
+    <span class="sec-tag">⚙ التكنولوجيا</span>
+    <h2 class="sec-title">Stack حديث <span class="gtext">وقابل للتنفيذ</span></h2>
+    <div class="grid g3">
+      <article class="card vio reveal"><div class="ic">🎨</div><h3>Frontend</h3><p class="en" style="color:var(--violet2);font-weight:700">Next.js + TypeScript + Tailwind + shadcn/ui</p><p>واجهة سريعة بدعم RTL كامل وتصميم Mobile-First.</p></article>
+      <article class="card cy reveal"><div class="ic">🗄</div><h3>Backend</h3><p class="en" style="color:var(--cyan);font-weight:700">Supabase PostgreSQL + Auth + pgvector</p><p>قاعدة بيانات علائقية مع مصادقة وبحث دلالي للـ RAG.</p></article>
+      <article class="card gr reveal"><div class="ic">🧠</div><h3>AI</h3><p class="en" style="color:var(--green);font-weight:700">Gemini API — LLM Provider قابل للاستبدال</p><p>طبقة ذكاء محايدة: تغيير النموذج لا يعني إعادة بناء النظام.</p></article>
+      <article class="card am reveal"><div class="ic">🔗</div><h3>Automation</h3><p class="en" style="color:var(--amber);font-weight:700">n8n عبر Webhooks موقّعة</p><p>تكامل آمن مع WhatsApp وأنظمة الخارج — كل Webhook موقّع ومتحقق منه.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PRICING ================= -->
+<section id="pricing" style="background:linear-gradient(180deg,transparent,rgba(34,211,238,.045) 30%,transparent)">
+  <div class="container">
+    <span class="sec-tag">💳 نموذج الإيرادات</span>
+    <h2 class="sec-title">اشتراك شهري SaaS بثلاث <span class="gtext">باقات</span></h2>
+    <p class="sec-sub">الأسعار تُحدَّد بعد دراسة السوق أثناء الـ Pilot — البنية والباقات جاهزة الآن.</p>
+    <div class="plans">
+      <article class="plan reveal">
+        <h3>Starter</h3><span class="who">لنبدأ — متجر واحد</span>
+        <span class="price">السعر: يُحدَّد بعد دراسة السوق</span>
+        <ul>
+          <li>متجر واحد + Support Agent</li>
+          <li>رد فوري على الأسعار والتوفر من بياناتك</li>
+          <li>حد شهري للمحادثات</li>
+          <li>Dashboard أساسي + Audit Log</li>
+        </ul>
+        <a class="btn btn-ghost" href="#cta">اطلب تجربة</a>
+      </article>
+      <article class="plan hot reveal">
+        <span class="hot-tag">⭐ الأكثر طلباً</span>
+        <h3>Growth</h3><span class="who">للمتاجر النشطة — أسبوعية النمو</span>
+        <span class="price">السعر: يُحدَّد بعد دراسة السوق</span>
+        <ul>
+          <li>كل الـ Agents الخمسة</li>
+          <li>CRM كامل + Reports وAnalyst</li>
+          <li>تكامل WhatsApp مباشر</li>
+          <li>موافقات وتحكم بشري متقدم</li>
+        </ul>
+        <a class="btn btn-primary" href="#cta">اطلب تجربة</a>
+      </article>
+      <article class="plan reveal">
+        <h3>Business</h3><span class="who">للشركات والفروع المتعددة</span>
+        <span class="price">السعر: يُحدَّد بعد دراسة السوق</span>
+        <ul>
+          <li>فروع متعددة في منصة واحدة</li>
+          <li>صلاحيات متقدمة RBAC</li>
+          <li>دعم مخصص + إعداد معك</li>
+          <li>عزل بيانات وSLA أعلى</li>
+        </ul>
+        <a class="btn btn-ghost" href="#cta">اطلب تجربة</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PILOT ================= -->
+<section id="pilot">
+  <div class="container">
+    <span class="sec-tag">🚀 خطة الإطلاق</span>
+    <h2 class="sec-title">تجربة حقيقية في <span class="gtext">سوق العمل</span></h2>
+    <p class="sec-sub">من MVP إلى Pilot مع 3 إلى 5 متاجر إلكترونيات — نقيس الأثر على بيانات حقيقية قبل الإطلاق العام.</p>
+    <div class="pilot">
+      <div class="pstep reveal"><span class="pdot">🗂</span><h3>الأسبوع 1–2</h3><p>تجهيز بيانات المتجر والـ Knowledge Base.</p></div>
+      <div class="pstep reveal"><span class="pdot">🤖</span><h3>الأسبوع 3–6</h3><p>تشغيل Support وSales Agents مع موظفي المتجر.</p></div>
+      <div class="pstep reveal"><span class="pdot">📏</span><h3>مؤشرات النجاح</h3><p>زمن الرد، تحويل الـ Leads، ساعات العمل الموفرة.</p></div>
+      <div class="pstep reveal"><span class="pdot">💳</span><h3>بعد الـ Pilot</h3><p>تحسين، ثم إطلاق الباقات رسمياً.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section id="faq" style="background:linear-gradient(180deg,transparent,rgba(139,92,246,.05) 30%,transparent)">
+  <div class="container">
+    <span class="sec-tag">❓ الأسئلة الشائعة</span>
+    <h2 class="sec-title">أسئلة يطرحها كل مالك <span class="gtext">متجر قبل ما يبدأ</span></h2>
+    <div class="faq">
+      <details><summary>هل أثق في ردود الذكاء الاصطناعي؟</summary><p>الردود لا تُخترع: كل إجابة تُسترجع من قاعدة بيانات متجرك عبر RAG، والمصدر يظهر مع الرد. أي افتراض من الـ AI يُعلَّم كافتراض، وأي طلب خارج السياسة يُحوَّل لموظف بشري فوراً.</p></details>
+      <details><summary>بيانات متجري في أمان؟</summary><p>نعم: عزل كامل لبيانات كل شركة عبر RLS (Multi-tenancy)، صلاحيات حسب الدور RBAC، وكل استدعاء Tool مسجل في Audit Log. لا حذف ولا استرداد ولا تعديل أسعار بدون موافقتك.</p></details>
+      <details><summary>هل أحتاج فريقاً تقنياً للاستخدام؟</summary><p>لا. فريق BizMate يتولى ربط البيانات وإعداد الوكلاء خلال أسبوعين من بدء الـ Pilot، وموظفيك يتعاملون مع المنصة من المتصفح مباشرة — بواجهة عربية RTL بسيطة.</p></details>
+      <details><summary>ماذا لو طلب عميل استرداداً خارج السياسة؟</summary><p>الوكيل يشرح السياسة (مثلاً 14 يوماً)، وإذا أصر العميل أو كانت الحالة خاصة يُحوَّل الطلب لموظف مختص — وأي استرداد فعلي يمر عبر موافقة المالك أولاً.</p></details>
+      <details><summary>كيف أبدأ تجربة الـ Pilot؟</summary><p>نحتاج 3 إلى 5 متاجر إلكترونيات شريكة. تواصل معنا من زر «احجز تجربة»: نجهز بياناتك أسبوعين، ثم نشغّل Support وSales ونعيس الأثر قبل قرار الإطلاق.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section id="cta">
+  <div class="container">
+    <div class="cta-box reveal">
+      <h2>الخطوة التالية: <span class="gtext">نبدأ بتجربة حقيقية</span></h2>
+      <p>نحتاج 3 إلى 5 متاجر شريكة لتشغيل BizMate AI على بيانات حقيقية وقياس الأثر قبل الإطلاق العام. أماكن الـ Pilot محدودة ومقابلة الإعداد مجانية.</p>
+      <div class="cta-actions">
+        <a class="btn btn-primary" href="mailto:hello@bizmate.ai?subject=Pilot%20BizMate%20AI">احجز مكاناً في الـ Pilot ←</a>
+        <a class="btn btn-ghost" href="bizmate-hub.html">راجع الـ PRD وخطة الإنتاج</a>
+      </div>
+      <p style="margin:1.25em auto 0;font-size:.72em;color:var(--muted2)">البريد hello@bizmate.ai افتراضي — <span class="note-ph">يُستبدل ببريد التواصل الفعلي</span></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="f-grid">
+      <div>
+        <a class="brand" href="#top" style="margin-bottom:.75em">
+          <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L22 20H2L12 2Z" fill="#fff"/></svg></span>
+          <span><b>BizMate AI</b><small class="en">YOUR BUSINESS COPILOT</small></span>
+        </a>
+        <p>مساعد الأعمال الذكي للشركات الصغيرة والمتوسطة. منصة واحدة للعملاء والمبيعات والعمليات والتقارير.</p>
+        <p class="tb-slogan en" style="margin-top:.5em">Build. Automate. Grow.</p>
+      </div>
+      <nav aria-label="روابط سريعة">
+        <h3>روابط سريعة</h3>
+        <a href="#agents">الوكلاء الخمسة</a>
+        <a href="#how">آلية العمل</a>
+        <a href="#pricing">الباقات</a>
+        <a href="#pilot">خطة الـ Pilot</a>
+        <a href="bizmate-hub.html">دورة حياة المشروع (PRD · الخطة · المهام)</a>
+      </nav>
+      <div>
+        <h3>تواصل</h3>
+        <p><b style="color:var(--text)">Kamal Hamza</b><br>AI Automation Engineer &amp; Consultant</p>
+        <p><a href="mailto:hello@bizmate.ai">hello@bizmate.ai</a> <span class="note-ph">افتراضي</span></p>
+        <p>القاهرة، مصر · رد خلال يوم عمل</p>
+      </div>
+    </div>
+    <div class="f-bottom">
+      <span>© 2026 BizMate AI — جميع الحقوق محفوظة</span>
+      <span>Multi-Tenant &amp; Secure · AI Agents · Real-time Analytics · Next.js + Supabase + n8n</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  'use strict';
+  var menuBtn=document.getElementById('menuBtn'),menu=document.getElementById('mobileMenu');
+  if(menuBtn&&menu){
+    menuBtn.addEventListener('click',function(){
+      var open=menu.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded',open?'true':'false');
+      menuBtn.textContent=open?'✕':'☰';
+    });
+    menu.addEventListener('click',function(e){
+      if(e.target.closest('a')){menu.classList.remove('open');menuBtn.setAttribute('aria-expanded','false');menuBtn.textContent='☰';}
+    });
+  }
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});
+    },{threshold:.12});
+    document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});
+  }else{
+    document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('in');});
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+{
+  "brand": {
+    "name": "BizMate AI",
+    "tagline_en": "Your Business Copilot",
+    "tagline_ar": "مساعدك الذكي لإدارة ونمو أعمالك",
+    "slogan": "Build. Automate. Grow.",
+    "architecture": {
+      "frontend_modules": [
+        "01 Dashboard",
+        "02 AI Workspace",
+        "03 CRM & Leads",
+        "04 Business Operations",
+        "05 Automation Center",
+        "06 Approvals & Audit",
+        "07 Settings & Billing"
+      ],
+      "stack": "Next.js + Supabase PostgreSQL + Supabase Queues + Inngest + Core Agent Runtime + n8n"
+    }
+  },
+  "color": {
+    "background": {
+      "cosmic_void": "#060714",
+      "midnight_navy": "#0A0D1E",
+      "elevated_surface": "#11162F",
+      "glass_card": "rgba(17, 22, 47, 0.72)",
+      "glass_border": "rgba(139, 92, 246, 0.22)",
+      "light_canvas": "#F8FAFC",
+      "light_card": "#FFFFFF"
+    },
+    "brand": {
+      "electric_violet": "#7C3AED",
+      "neon_purple": "#8B5CF6",
+      "orchid_glow": "#A855F7",
+      "indigo_core": "#6366F1",
+      "neon_cyan": "#22D3EE",
+      "deep_cyan": "#06B6D4"
+    },
+    "semantic": {
+      "sales_emerald": "#10B981",
+      "orders_blue": "#3B82F6",
+      "customers_violet": "#8B5CF6",
+      "leads_amber": "#F59E0B",
+      "danger_crimson": "#EF4444"
+    },
+    "text": {
+      "dark_primary": "#F8FAFC",
+      "dark_secondary": "#94A3B8",
+      "dark_muted": "#64748B",
+      "light_primary": "#0F172A",
+      "light_secondary": "#475569"
+    }
+  },
+  "typography": {
+    "font_family_ar": "'Cairo', 'IBM Plex Sans Arabic', sans-serif",
+    "font_family_en": "'Plus Jakarta Sans', 'Inter', sans-serif",
+    "font_family_mono": "'JetBrains Mono', monospace",
+    "scale": {
+      "display": "2.25rem / 700 / -0.02em",
+      "h1": "1.75rem / 700 / -0.015em",
+      "h2": "1.25rem / 700 / -0.01em",
+      "h3": "1rem / 600 / 0",
+      "body": "0.875rem / 400 / 1.6",
+      "kpi_value": "1.625rem / 800 / tabular-nums",
+      "caption": "0.75rem / 500 / 0.02em"
+    }
+  },
+  "radius": {
+    "card": "16px",
+    "modal": "20px",
+    "button": "10px",
+    "input": "12px",
+    "badge": "9999px",
+    "icon_box": "12px"
+  },
+  "shadows": {
+    "neon_violet": "0 0 24px rgba(139, 92, 246, 0.35)",
+    "neon_cyan": "0 0 24px rgba(34, 211, 238, 0.30)",
+    "card_glass": "0 8px 32px rgba(2, 6, 23, 0.55)"
+  }
+}

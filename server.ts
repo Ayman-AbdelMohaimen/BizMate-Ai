@@ -2,17 +2,19 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import path from 'path';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from './src/db/index.ts';
+import { runMigrations } from './src/db/migrate.ts';
 import {
   approvalRequests,
   auditEvents,
+  channelConnections,
   conversations,
   customers,
   knowledgeSources,
   leads,
+  leadStageHistory,
   memberships,
   messages,
   orders,
@@ -20,7 +22,6 @@ import {
   tenants,
   usageRecords,
   users,
-  webhookReceipts,
 } from './src/db/schema.ts';
 import {
   requireAuth,
@@ -30,13 +31,52 @@ import {
 } from './src/middleware/auth.ts';
 import { ensureUserWorkspaces } from './src/server/seed-tenant.ts';
 import { createCorrelationId, hashPayload, recordAuditEvent } from './src/server/audit.ts';
+import { env } from './src/server/env.ts';
+import { hashPassword, signSessionToken, verifyPassword } from './src/server/auth-native.ts';
+import { isFirebaseAdminEnabled } from './src/lib/firebase-admin.ts';
+import { syncKnowledgeChunksForSource } from './src/server/rag.ts';
+import {
+  checkAndRecordWebhookIdempotency,
+  deriveTenantWebhookKey,
+  enqueueAutomationJob,
+  scanAndFlagDelayedOrders,
+  verifyWebhookSignatureAndWindow,
+} from './src/server/automation.ts';
 import {
   generateExecutiveInsight,
   runGroundedAgentTurn,
 } from './src/server/ai-orchestrator.ts';
 
-const PORT = 3000;
-const app = express();
+const PORT = env.PORT;
+export const app = express();
+
+// Security headers (defense-in-depth)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Lightweight in-memory sliding-window rate limiter for auth, AI, and webhook routes
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (env.NODE_ENV === 'test') return next();
+    const key = `${req.ip || 'local'}:${req.path}`;
+    const now = Date.now();
+    const existing = rateBuckets.get(key);
+    if (!existing || existing.resetAt < now) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    if (existing.count >= maxRequests) {
+      return res.status(429).json({ error: 'Too many requests. Please slow down.' });
+    }
+    existing.count += 1;
+    return next();
+  };
+}
 
 app.use(
   express.json({
@@ -47,13 +87,130 @@ app.use(
   })
 );
 
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'bizmate-ai' });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.select({ id: tenants.id }).from(tenants).limit(1);
+    res.json({ status: 'ok', service: 'bizmate-ai', db: 'connected' });
+  } catch {
+    res.status(503).json({ status: 'degraded', service: 'bizmate-ai', db: 'unavailable' });
+  }
 });
 
 // ============================================================
 // AUTH & MULTI-TENANT WORKSPACE CONTEXT
 // ============================================================
+
+app.get('/api/auth/providers', (_req, res) => {
+  res.json({
+    native: true,
+    firebase: isFirebaseAdminEnabled,
+    geminiConfigured: env.hasGeminiKey,
+  });
+});
+
+const registerSchema = z.object({
+  email: z.string().email().max(160),
+  password: z.string().min(8).max(128),
+  displayName: z.string().min(2).max(100),
+});
+
+app.post('/api/auth/register', rateLimit(20, 60_000), async (req, res) => {
+  const parsed = registerSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Valid email, display name, and password (8+ chars) are required' });
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  const displayName = parsed.data.displayName.trim();
+  try {
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'An account with this email already exists' });
+    }
+
+    const uid = `native_${crypto.randomUUID()}`;
+    const [created] = await db
+      .insert(users)
+      .values({
+        uid,
+        email,
+        passwordHash: hashPassword(parsed.data.password),
+        displayName,
+      })
+      .returning();
+
+    const token = signSessionToken({
+      uid: created.uid,
+      email: created.email,
+      displayName: created.displayName,
+    });
+
+    return res.status(201).json({
+      token,
+      user: {
+        id: created.id,
+        uid: created.uid,
+        email: created.email,
+        displayName: created.displayName,
+        language: created.language,
+        theme: created.theme,
+      },
+    });
+  } catch (error) {
+    console.error('Register error:', error);
+    return res.status(500).json({ error: 'Failed to register user' });
+  }
+});
+
+const loginSchema = z.object({
+  email: z.string().email().max(160),
+  password: z.string().min(1).max(128),
+});
+
+app.post('/api/auth/login', rateLimit(30, 60_000), async (req, res) => {
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Valid email and password are required' });
+  }
+
+  const email = parsed.data.email.trim().toLowerCase();
+  try {
+    const [userRow] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+
+    if (!userRow || !userRow.passwordHash || !verifyPassword(parsed.data.password, userRow.passwordHash)) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    const token = signSessionToken({
+      uid: userRow.uid,
+      email: userRow.email,
+      displayName: userRow.displayName,
+    });
+
+    return res.json({
+      token,
+      user: {
+        id: userRow.id,
+        uid: userRow.uid,
+        email: userRow.email,
+        displayName: userRow.displayName,
+        language: userRow.language,
+        theme: userRow.theme,
+      },
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    return res.status(500).json({ error: 'Failed to sign in' });
+  }
+});
 
 app.get('/api/auth/me', requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -348,6 +505,8 @@ app.post(
   '/api/dashboard/insight',
   requireAuth,
   requireTenantContext,
+  requireRole(['owner', 'admin']),
+  rateLimit(20, 60_000),
   async (req: AuthRequest, res) => {
     try {
       const tenantId = req.tenant!.id;
@@ -384,6 +543,28 @@ app.post(
         openLeadsCount: allLeads.filter((l) => !['won', 'lost'].includes(l.stage)).length,
         pendingApprovalsCount: pendingApprovals.length,
       };
+
+      if (!env.hasGeminiKey) {
+        return res.json({
+          insight:
+            language === 'ar'
+              ? `ملخص فعلي من قاعدة البيانات: ${allOrders.length} طلبات بقيمة ${activeRevenue.toLocaleString()} ${req.tenant!.currency}، و${snapshot.delayedOrders.length} طلبات متأخرة، و${pendingApprovals.length} موافقات معلقة.`
+              : `Live DB summary: ${allOrders.length} orders totaling ${activeRevenue.toLocaleString()} ${req.tenant!.currency}, ${snapshot.delayedOrders.length} delayed orders, and ${pendingApprovals.length} pending approvals.`,
+          recommendation:
+            language === 'ar'
+              ? 'أضف GEMINI_API_KEY على الخادم لتفعيل التحليل التنفيذي التوليدي، وراجع الموافقات والطلبات المتأخرة.'
+              : 'Configure GEMINI_API_KEY on the server to enable generative briefing, and review pending approvals/delayed orders.',
+          riskLevel: snapshot.delayedOrders.length > 0 || pendingApprovals.length > 0 ? 'medium' : 'low',
+          factBasis: [
+            `Orders: ${allOrders.length}`,
+            `Delayed: ${snapshot.delayedOrders.length}`,
+            `Pending approvals: ${pendingApprovals.length}`,
+          ],
+          correlationId: createCorrelationId('ins'),
+          model: 'deterministic_fallback',
+          templateVersion: '1.1.0',
+        });
+      }
 
       const result = await generateExecutiveInsight({
         tenantId,
@@ -624,7 +805,7 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const productId = Number.parseInt(req.params.id, 10);
+    const productId = Number.parseInt(String(req.params.id), 10);
     const proposedPrice = Number(req.body?.proposedPrice);
     const reason = String(req.body?.reason || '').trim();
 
@@ -795,7 +976,7 @@ app.patch(
   requireTenantContext,
   requireRole(['owner', 'admin', 'operations']),
   async (req: AuthRequest, res) => {
-    const orderId = Number.parseInt(req.params.id, 10);
+    const orderId = Number.parseInt(String(req.params.id), 10);
     const status = String(req.body?.status || '');
     const exceptionReason = String(req.body?.exceptionReason || '').trim();
 
@@ -852,7 +1033,7 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const orderId = Number.parseInt(req.params.id, 10);
+    const orderId = Number.parseInt(String(req.params.id), 10);
     const actionType = String(req.body?.actionType || '');
     const reason = String(req.body?.reason || '').trim();
 
@@ -959,92 +1140,150 @@ const leadCreateSchema = z.object({
   nextActionDue: z.string().max(40).optional().default(''),
 });
 
-app.post('/api/leads', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
-  const parsed = leadCreateSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({ error: 'Invalid lead payload' });
-  }
-  try {
-    const [created] = await db
-      .insert(leads)
-      .values({
+app.post(
+  '/api/leads',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin', 'sales', 'support']),
+  async (req: AuthRequest, res) => {
+    const parsed = leadCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid lead payload' });
+    }
+    try {
+      const [created] = await db
+        .insert(leads)
+        .values({
+          tenantId: req.tenant!.id,
+          customerName: parsed.data.customerName.trim(),
+          contact: parsed.data.contact.trim(),
+          needSummary: parsed.data.needSummary.trim(),
+          productInterest: parsed.data.productInterest.trim(),
+          budget: parsed.data.budget ?? null,
+          stage: parsed.data.stage,
+          source: 'manual',
+          ownerName: req.authUser!.displayName,
+          nextAction: parsed.data.nextAction.trim(),
+          nextActionDue: parsed.data.nextActionDue.trim(),
+        })
+        .returning();
+
+      await recordAuditEvent({
         tenantId: req.tenant!.id,
-        customerName: parsed.data.customerName.trim(),
-        contact: parsed.data.contact.trim(),
-        needSummary: parsed.data.needSummary.trim(),
-        productInterest: parsed.data.productInterest.trim(),
-        budget: parsed.data.budget ?? null,
-        stage: parsed.data.stage,
-        source: 'manual',
-        ownerName: req.authUser!.displayName,
-        nextAction: parsed.data.nextAction.trim(),
-        nextActionDue: parsed.data.nextActionDue.trim(),
-      })
-      .returning();
+        actorType: 'user',
+        actorId: req.authUser!.email,
+        eventType: 'lead_created',
+        resourceType: 'lead',
+        resourceId: created.id,
+        outcome: 'success',
+        summary: `Created lead "${created.customerName}" in stage ${created.stage}`,
+      });
 
-    await recordAuditEvent({
-      tenantId: req.tenant!.id,
-      actorType: 'user',
-      actorId: req.authUser!.email,
-      eventType: 'lead_created',
-      resourceType: 'lead',
-      resourceId: created.id,
-      outcome: 'success',
-      summary: `Created lead "${created.customerName}" in stage ${created.stage}`,
-    });
+      return res.status(201).json({ lead: created });
+    } catch (error) {
+      console.error('Failed to create lead:', error);
+      return res.status(500).json({ error: 'Failed to create lead' });
+    }
+  }
+);
 
-    return res.status(201).json({ lead: created });
-  } catch (error) {
-    console.error('Failed to create lead:', error);
-    return res.status(500).json({ error: 'Failed to create lead' });
-  }
-});
-
-app.patch('/api/leads/:id', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
-  const leadId = Number.parseInt(req.params.id, 10);
-  if (Number.isNaN(leadId)) {
-    return res.status(400).json({ error: 'Invalid lead ID' });
-  }
-  const updates: Partial<{ stage: string; nextAction: string; ownerName: string; updatedAt: Date }> = {
-    updatedAt: new Date(),
-  };
-  if (['new', 'qualified', 'offer', 'won', 'lost'].includes(req.body?.stage)) {
-    updates.stage = req.body.stage;
-  }
-  if (typeof req.body?.nextAction === 'string' && req.body.nextAction.trim()) {
-    updates.nextAction = req.body.nextAction.trim().slice(0, 240);
-  }
-  if (typeof req.body?.ownerName === 'string' && req.body.ownerName.trim()) {
-    updates.ownerName = req.body.ownerName.trim().slice(0, 100);
-  }
-
-  try {
-    const [updated] = await db
-      .update(leads)
-      .set(updates)
-      .where(and(eq(leads.id, leadId), eq(leads.tenantId, req.tenant!.id)))
-      .returning();
-    if (!updated) {
-      return res.status(404).json({ error: 'Lead not found' });
+app.patch(
+  '/api/leads/:id',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin', 'sales', 'support']),
+  async (req: AuthRequest, res) => {
+    const leadId = Number.parseInt(String(req.params.id), 10);
+    if (Number.isNaN(leadId)) {
+      return res.status(400).json({ error: 'Invalid lead ID' });
+    }
+    const updates: Partial<{ stage: string; nextAction: string; ownerName: string; updatedAt: Date }> = {
+      updatedAt: new Date(),
+    };
+    if (['new', 'qualified', 'offer', 'won', 'lost'].includes(req.body?.stage)) {
+      updates.stage = req.body.stage;
+    }
+    if (typeof req.body?.nextAction === 'string' && req.body.nextAction.trim()) {
+      updates.nextAction = req.body.nextAction.trim().slice(0, 240);
+    }
+    if (typeof req.body?.ownerName === 'string' && req.body.ownerName.trim()) {
+      updates.ownerName = req.body.ownerName.trim().slice(0, 100);
     }
 
-    await recordAuditEvent({
-      tenantId: req.tenant!.id,
-      actorType: 'user',
-      actorId: req.authUser!.email,
-      eventType: 'lead_stage_changed',
-      resourceType: 'lead',
-      resourceId: updated.id,
-      outcome: 'success',
-      summary: `Updated lead "${updated.customerName}" -> stage: ${updated.stage}`,
-    });
+    try {
+      const [existing] = await db
+        .select()
+        .from(leads)
+        .where(and(eq(leads.id, leadId), eq(leads.tenantId, req.tenant!.id)))
+        .limit(1);
+      if (!existing) {
+        return res.status(404).json({ error: 'Lead not found' });
+      }
 
-    return res.json({ lead: updated });
+      const [updated] = await db
+        .update(leads)
+        .set(updates)
+        .where(and(eq(leads.id, leadId), eq(leads.tenantId, req.tenant!.id)))
+        .returning();
+
+      if (updates.stage && updates.stage !== existing.stage) {
+        await db.insert(leadStageHistory).values({
+          tenantId: req.tenant!.id,
+          leadId: updated.id,
+          fromStage: existing.stage,
+          toStage: updates.stage,
+          changedBy: req.authUser!.email,
+        });
+      }
+
+      await recordAuditEvent({
+        tenantId: req.tenant!.id,
+        actorType: 'user',
+        actorId: req.authUser!.email,
+        eventType: 'lead_stage_changed',
+        resourceType: 'lead',
+        resourceId: updated.id,
+        outcome: 'success',
+        summary: `Updated lead "${updated.customerName}" -> stage: ${updated.stage}`,
+      });
+
+      return res.json({ lead: updated });
+    } catch (error) {
+      console.error('Failed to update lead:', error);
+      return res.status(500).json({ error: 'Failed to update lead' });
+    }
+  }
+);
+
+app.get('/api/customers', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
+  try {
+    const rows = await db
+      .select()
+      .from(customers)
+      .where(eq(customers.tenantId, req.tenant!.id))
+      .orderBy(desc(customers.createdAt));
+    return res.json({ customers: rows });
   } catch (error) {
-    console.error('Failed to update lead:', error);
-    return res.status(500).json({ error: 'Failed to update lead' });
+    console.error('Error fetching customers:', error);
+    return res.status(500).json({ error: 'Failed to load customers' });
   }
 });
+
+app.post(
+  '/api/orders/scan-delays',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin', 'operations']),
+  async (req: AuthRequest, res) => {
+    try {
+      const result = await scanAndFlagDelayedOrders(req.tenant!.id);
+      return res.json(result);
+    } catch (error) {
+      console.error('Error scanning delayed orders:', error);
+      return res.status(500).json({ error: 'Failed to scan delayed orders' });
+    }
+  }
+);
 
 // ============================================================
 // KNOWLEDGE BASE (VERSIONED STORE POLICIES)
@@ -1101,6 +1340,8 @@ app.post(
         })
         .returning();
 
+      await syncKnowledgeChunksForSource(req.tenant!.id, created.id);
+
       await recordAuditEvent({
         tenantId: req.tenant!.id,
         actorType: 'user',
@@ -1126,7 +1367,7 @@ app.patch(
   requireTenantContext,
   requireRole(['owner', 'admin']),
   async (req: AuthRequest, res) => {
-    const sourceId = Number.parseInt(req.params.id, 10);
+    const sourceId = Number.parseInt(String(req.params.id), 10);
     if (Number.isNaN(sourceId)) {
       return res.status(400).json({ error: 'Invalid source ID' });
     }
@@ -1166,6 +1407,8 @@ app.patch(
           and(eq(knowledgeSources.id, sourceId), eq(knowledgeSources.tenantId, req.tenant!.id))
         )
         .returning();
+
+      await syncKnowledgeChunksForSource(req.tenant!.id, updated.id);
 
       await recordAuditEvent({
         tenantId: req.tenant!.id,
@@ -1242,7 +1485,7 @@ app.get(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const convId = Number.parseInt(req.params.id, 10);
+    const convId = Number.parseInt(String(req.params.id), 10);
     if (Number.isNaN(convId)) {
       return res.status(400).json({ error: 'Invalid conversation ID' });
     }
@@ -1278,7 +1521,7 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const convId = Number.parseInt(req.params.id, 10);
+    const convId = Number.parseInt(String(req.params.id), 10);
     const body = String(req.body?.body || '').trim();
     const senderMode = req.body?.senderMode === 'operator' ? 'operator' : 'customer';
     const supervisedMode = Boolean(req.body?.supervisedMode);
@@ -1389,8 +1632,8 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const convId = Number.parseInt(req.params.id, 10);
-    const messageId = Number.parseInt(req.params.messageId, 10);
+    const convId = Number.parseInt(String(req.params.id), 10);
+    const messageId = Number.parseInt(String(req.params.messageId), 10);
     const editedBody = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
 
     if (Number.isNaN(convId) || Number.isNaN(messageId)) {
@@ -1446,7 +1689,7 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const convId = Number.parseInt(req.params.id, 10);
+    const convId = Number.parseInt(String(req.params.id), 10);
     const reason = String(req.body?.reason || 'Manual human handoff by operator').trim();
     if (Number.isNaN(convId)) return res.status(400).json({ error: 'Invalid conversation ID' });
     try {
@@ -1486,7 +1729,7 @@ app.post(
   requireAuth,
   requireTenantContext,
   async (req: AuthRequest, res) => {
-    const convId = Number.parseInt(req.params.id, 10);
+    const convId = Number.parseInt(String(req.params.id), 10);
     if (Number.isNaN(convId)) return res.status(400).json({ error: 'Invalid conversation ID' });
     try {
       const [updated] = await db
@@ -1532,7 +1775,7 @@ app.post(
   requireTenantContext,
   requireRole(['owner', 'admin']),
   async (req: AuthRequest, res) => {
-    const approvalId = Number.parseInt(req.params.id, 10);
+    const approvalId = Number.parseInt(String(req.params.id), 10);
     const decision = req.body?.decision === 'approve' ? 'approve' : req.body?.decision === 'reject' ? 'reject' : null;
     const note = String(req.body?.note || '').trim().slice(0, 300);
 
@@ -1542,25 +1785,38 @@ app.post(
 
     const correlationId = createCorrelationId('dec');
     try {
-      const [apr] = await db
-        .select()
-        .from(approvalRequests)
+      // Atomically claim pending approval to prevent concurrent double-execution
+      const [claimed] = await db
+        .update(approvalRequests)
+        .set({ status: 'executing' })
         .where(
           and(
             eq(approvalRequests.id, approvalId),
-            eq(approvalRequests.tenantId, req.tenant!.id)
+            eq(approvalRequests.tenantId, req.tenant!.id),
+            eq(approvalRequests.status, 'pending')
           )
         )
-        .limit(1);
+        .returning();
 
-      if (!apr) {
-        return res.status(404).json({ error: 'Approval request not found' });
-      }
-      if (apr.status !== 'pending') {
+      if (!claimed) {
+        const [existing] = await db
+          .select()
+          .from(approvalRequests)
+          .where(
+            and(
+              eq(approvalRequests.id, approvalId),
+              eq(approvalRequests.tenantId, req.tenant!.id)
+            )
+          )
+          .limit(1);
+        if (!existing) {
+          return res.status(404).json({ error: 'Approval request not found' });
+        }
         return res.status(409).json({
-          error: `Approval request is already "${apr.status}" and cannot be executed twice (idempotency guard).`,
+          error: `Approval request is already "${existing.status}" and cannot be executed twice (idempotency guard).`,
         });
       }
+      const apr = claimed;
 
       // Check expiry
       if (new Date(apr.expiresAt).getTime() < Date.now()) {
@@ -1615,7 +1871,11 @@ app.post(
       if (recomputedHash !== apr.payloadHash) {
         await db
           .update(approvalRequests)
-          .set({ status: 'failed', decisionNote: 'Payload hash mismatch' })
+          .set({
+            status: 'failed',
+            decisionNote: 'Payload hash mismatch',
+            executionError: 'Canonical SHA-256 payload verification failed',
+          })
           .where(eq(approvalRequests.id, apr.id));
         await recordAuditEvent({
           tenantId: req.tenant!.id,
@@ -1655,6 +1915,7 @@ app.post(
           decidedByEmail: req.authUser!.email,
           decisionNote: note || 'Approved and executed after payload revalidation',
           decidedAt: new Date(),
+          executedAt: new Date(),
         })
         .where(eq(approvalRequests.id, apr.id))
         .returning();
@@ -1680,7 +1941,12 @@ app.post(
   }
 );
 
-app.get('/api/audit', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
+app.get(
+  '/api/audit',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin']),
+  async (req: AuthRequest, res) => {
   try {
     const outcomeFilter = typeof req.query.outcome === 'string' ? req.query.outcome : '';
     const rows = await db
@@ -1709,7 +1975,7 @@ app.get('/api/audit', requireAuth, requireTenantContext, async (req: AuthRequest
 
 app.get('/api/settings/overview', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
   try {
-    const [team, usage, receipts] = await Promise.all([
+    const [team, usage, channels] = await Promise.all([
       db
         .select()
         .from(memberships)
@@ -1723,10 +1989,8 @@ app.get('/api/settings/overview', requireAuth, requireTenantContext, async (req:
         .limit(30),
       db
         .select()
-        .from(webhookReceipts)
-        .where(eq(webhookReceipts.tenantId, req.tenant!.id))
-        .orderBy(desc(webhookReceipts.receivedAt))
-        .limit(10),
+        .from(channelConnections)
+        .where(eq(channelConnections.tenantId, req.tenant!.id)),
     ]);
 
     return res.json({
@@ -1734,7 +1998,9 @@ app.get('/api/settings/overview', requireAuth, requireTenantContext, async (req:
       currentRole: req.membership!.role,
       team,
       usage,
-      receipts,
+      channels,
+      whatsappConfigured: Boolean(env.WHATSAPP_VERIFY_TOKEN),
+      geminiConfigured: env.hasGeminiKey,
     });
   } catch (error) {
     console.error('Error loading settings:', error);
@@ -1794,7 +2060,7 @@ app.patch(
   requireTenantContext,
   requireRole(['owner', 'admin']),
   async (req: AuthRequest, res) => {
-    const membershipId = Number.parseInt(req.params.id, 10);
+    const membershipId = Number.parseInt(String(req.params.id), 10);
     const role = ['owner', 'admin', 'sales', 'support', 'operations'].includes(req.body?.role)
       ? req.body.role
       : null;
@@ -1829,16 +2095,127 @@ app.patch(
   }
 );
 
-// Signed Webhook Verification (HMAC-SHA256 + Replay Window + Idempotency)
-const WEBHOOK_DERIVATION_KEY =
-  process.env.WEBHOOK_SIGNING_SALT || crypto.randomBytes(32).toString('hex');
+// Signed Webhook Gateway (HMAC-SHA256 + 300s Replay Window + Idempotency)
+const inboundWebhookSchema = z.object({
+  eventType: z.string().min(2).max(80),
+  idempotencyKey: z.string().min(4).max(120),
+  customerName: z.string().min(1).max(120).optional().default('Inbound Customer'),
+  text: z.string().min(1).max(2000),
+});
 
-function deriveTenantWebhookKey(tenantSecretHash: string): string {
-  return crypto
-    .createHmac('sha256', WEBHOOK_DERIVATION_KEY)
-    .update(tenantSecretHash)
-    .digest('hex');
-}
+app.post('/api/webhooks/inbound/:tenantSlug', rateLimit(60, 60_000), async (req, res) => {
+  const tenantSlug = String(req.params.tenantSlug || '').trim();
+  const signatureHeader = String(req.headers['x-bizmate-signature'] || '');
+  const timestampHeader = String(req.headers['x-bizmate-timestamp'] || '');
+  const rawBody = (req as express.Request & { rawBody?: string }).rawBody || JSON.stringify(req.body || {});
+
+  try {
+    const [tenantRow] = await db
+      .select()
+      .from(tenants)
+      .where(eq(tenants.slug, tenantSlug))
+      .limit(1);
+    if (!tenantRow) {
+      return res.status(404).json({ error: 'Workspace webhook target not found' });
+    }
+
+    const sigCheck = verifyWebhookSignatureAndWindow({
+      tenantSecretHash: tenantRow.webhookSecretHash,
+      timestampHeader,
+      signatureHeader,
+      rawBody,
+    });
+
+    if (!sigCheck.valid) {
+      await recordAuditEvent({
+        tenantId: tenantRow.id,
+        actorType: 'webhook',
+        actorId: 'inbound_gateway',
+        eventType: 'webhook_signature_rejected',
+        resourceType: 'webhook',
+        resourceId: tenantSlug,
+        outcome: 'denied',
+        summary: sigCheck.reason || 'Webhook signature rejected',
+      });
+      return res.status(401).json({ error: sigCheck.reason || 'Invalid webhook signature' });
+    }
+
+    const parsed = inboundWebhookSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Invalid inbound webhook payload' });
+    }
+
+    const idem = await checkAndRecordWebhookIdempotency(
+      tenantRow.id,
+      parsed.data.idempotencyKey,
+      parsed.data.eventType
+    );
+    if (idem.duplicate) {
+      await recordAuditEvent({
+        tenantId: tenantRow.id,
+        actorType: 'webhook',
+        actorId: 'inbound_gateway',
+        eventType: 'webhook_replay_blocked',
+        resourceType: 'webhook',
+        resourceId: parsed.data.idempotencyKey,
+        outcome: 'denied',
+        summary: `Blocked duplicate webhook replay (${parsed.data.idempotencyKey})`,
+      });
+      return res.status(409).json({
+        error: 'Duplicate webhook delivery rejected by idempotency guard',
+        idempotencyKey: parsed.data.idempotencyKey,
+      });
+    }
+
+    const [conv] = await db
+      .insert(conversations)
+      .values({
+        tenantId: tenantRow.id,
+        customerName: parsed.data.customerName,
+        channel: 'whatsapp_native',
+        externalThreadId: parsed.data.idempotencyKey,
+        status: 'open',
+        assignedAgent: 'support',
+      })
+      .returning();
+
+    await db.insert(messages).values({
+      tenantId: tenantRow.id,
+      conversationId: conv.id,
+      senderType: 'customer',
+      senderName: parsed.data.customerName,
+      body: parsed.data.text,
+      factLabel: 'verified_data',
+      isApprovedToSend: true,
+    });
+
+    const jobId = await enqueueAutomationJob(tenantRow.id, 'process_inbound_inquiry', {
+      conversationId: conv.id,
+      eventType: parsed.data.eventType,
+    });
+
+    await recordAuditEvent({
+      tenantId: tenantRow.id,
+      actorType: 'webhook',
+      actorId: 'inbound_gateway',
+      eventType: 'webhook_verified_processed',
+      resourceType: 'conversation',
+      resourceId: conv.id,
+      outcome: 'success',
+      summary: `Accepted signed webhook ${parsed.data.eventType} (job #${jobId})`,
+    });
+
+    return res.status(202).json({
+      accepted: true,
+      conversationId: conv.id,
+      jobId,
+      idempotencyKey: parsed.data.idempotencyKey,
+    });
+  } catch (error) {
+    console.error('Inbound webhook error:', error);
+    return res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
 
 app.post(
   '/api/webhooks/simulate-signed',
@@ -1874,15 +2251,14 @@ app.post(
         .digest('hex');
 
       const sentSig = tamperSignature ? `${validSig.slice(0, -4)}dead` : validSig;
+      const sigCheck = verifyWebhookSignatureAndWindow({
+        tenantSecretHash: tenantRow.webhookSecretHash,
+        timestampHeader: timestamp,
+        signatureHeader: sentSig,
+        rawBody,
+      });
 
-      // Verify using exact same verification pipeline
-      const expectedBuffer = Buffer.from(validSig, 'hex');
-      const providedBuffer = Buffer.from(sentSig, 'hex');
-      const signatureValid =
-        expectedBuffer.length === providedBuffer.length &&
-        crypto.timingSafeEqual(expectedBuffer, providedBuffer);
-
-      if (!signatureValid) {
+      if (!sigCheck.valid) {
         await recordAuditEvent({
           tenantId: req.tenant!.id,
           actorType: 'webhook',
@@ -1900,14 +2276,12 @@ app.post(
         });
       }
 
-      // Check idempotency replay protection
-      const existingReceipt = await db
-        .select()
-        .from(webhookReceipts)
-        .where(eq(webhookReceipts.idempotencyKey, idempotencyKey))
-        .limit(1);
-
-      if (existingReceipt.length > 0) {
+      const idem = await checkAndRecordWebhookIdempotency(
+        req.tenant!.id,
+        idempotencyKey,
+        bodyObj.eventType
+      );
+      if (idem.duplicate) {
         await recordAuditEvent({
           tenantId: req.tenant!.id,
           actorType: 'webhook',
@@ -1924,13 +2298,6 @@ app.post(
           idempotencyKey,
         });
       }
-
-      await db.insert(webhookReceipts).values({
-        tenantId: req.tenant!.id,
-        idempotencyKey,
-        eventType: bodyObj.eventType,
-        status: 'processed',
-      });
 
       await recordAuditEvent({
         tenantId: req.tenant!.id,
@@ -1961,8 +2328,19 @@ app.post(
 // VITE DEV MIDDLEWARE / PRODUCTION STATIC HOSTING
 // ============================================================
 
-async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
+let migrationsPromise: Promise<void> | null = null;
+export function ensureMigrations(): Promise<void> {
+  if (!migrationsPromise) {
+    migrationsPromise = runMigrations().then(() => undefined);
+  }
+  return migrationsPromise;
+}
+
+export async function startServer() {
+  await ensureMigrations();
+
+  if (env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1981,4 +2359,9 @@ async function startServer() {
   });
 }
 
-startServer();
+if (env.NODE_ENV !== 'test' && !process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start BizMate AI server:', err);
+    process.exit(1);
+  });
+}

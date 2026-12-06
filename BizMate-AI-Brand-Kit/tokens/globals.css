@@ -1,0 +1,79 @@
+/* ==========================================================================
+   BizMate AI — Production Design System Tokens (Next.js / Tailwind CSS)
+   Supports Dark Cosmic Default + Light Mode + RTL Arabic / LTR English
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --bm-bg-void: #060714;
+  --bm-bg-navy: #0A0D1E;
+  --bm-bg-surface: #11162F;
+  --bm-bg-glass: rgba(17, 22, 47, 0.72);
+  --bm-bg-glass-hover: rgba(24, 31, 66, 0.85);
+
+  --bm-border-subtle: rgba(148, 163, 184, 0.14);
+  --bm-border-neon: rgba(139, 92, 246, 0.28);
+  --bm-border-cyan: rgba(34, 211, 238, 0.32);
+
+  --bm-brand-violet: #7C3AED;
+  --bm-brand-purple: #8B5CF6;
+  --bm-brand-cyan: #22D3EE;
+  --bm-brand-gradient: linear-gradient(135deg, #8B5CF6 0%, #6366F1 50%, #22D3EE 100%);
+  --bm-cta-gradient: linear-gradient(90deg, #7C3AED 0%, #4F46E5 100%);
+
+  --bm-sales-emerald: #10B981;
+  --bm-orders-blue: #3B82F6;
+  --bm-customers-violet: #8B5CF6;
+  --bm-leads-amber: #F59E0B;
+  --bm-danger-crimson: #EF4444;
+
+  --bm-text-primary: #F8FAFC;
+  --bm-text-secondary: #94A3B8;
+  --bm-text-muted: #64748B;
+
+  --bm-shadow-card: 0 8px 32px rgba(2, 6, 23, 0.55);
+  --bm-shadow-violet: 0 0 24px rgba(139, 92, 246, 0.35);
+  --bm-shadow-cyan: 0 0 24px rgba(34, 211, 238, 0.28);
+}
+
+[data-theme="light"] {
+  --bm-bg-void: #F1F5F9;
+  --bm-bg-navy: #F8FAFC;
+  --bm-bg-surface: #FFFFFF;
+  --bm-bg-glass: rgba(255, 255, 255, 0.86);
+  --bm-bg-glass-hover: rgba(255, 255, 255, 0.98);
+  --bm-border-subtle: rgba(15, 23, 42, 0.08);
+  --bm-border-neon: rgba(124, 58, 237, 0.22);
+  --bm-text-primary: #0F172A;
+  --bm-text-secondary: #475569;
+  --bm-text-muted: #64748B;
+  --bm-shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+
+.bm-glass-card {
+  background: var(--bm-bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--bm-border-neon);
+  border-radius: 16px;
+  box-shadow: var(--bm-shadow-card);
+}
+
+.bm-btn-primary {
+  background: var(--bm-cta-gradient);
+  color: #FFFFFF;
+  border-radius: 10px;
+  font-weight: 600;
+  box-shadow: var(--bm-shadow-violet);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.bm-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 30px rgba(139, 92, 246, 0.5);
+}
+
+.bm-kpi-value {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}

@@ -1,16 +1,20 @@
 import { z } from 'zod';
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, desc, eq, gte, ilike, or } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
+  agentRuns,
+  agentToolCalls,
   approvalRequests,
   conversations,
-  knowledgeSources,
   leads,
   messages,
   orders,
   products,
+  tenants,
   usageRecords,
 } from '../db/schema.ts';
+import { env } from './env.ts';
+import { retrievePublishedPolicies } from './rag.ts';
 import { createCorrelationId, hashPayload, recordAuditEvent } from './audit.ts';
 import { aiServiceRouter } from './ai/service.ts';
 import {
@@ -253,6 +257,114 @@ export async function runGroundedAgentTurn(params: {
   const allowedToolNames = AGENT_ALLOWED_TOOLS[agentRole];
   const declarations = allowedToolNames.map((name) => TOOL_DECLARATIONS[name]);
 
+  // Enforce monthly tenant AI token allowance before calling provider
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const [tenantRow] = await db
+    .select({ monthlyTokenLimit: tenants.monthlyTokenLimit })
+    .from(tenants)
+    .where(eq(tenants.id, params.tenantId))
+    .limit(1);
+  const monthUsage = await db
+    .select({
+      inputTokens: usageRecords.inputTokens,
+      outputTokens: usageRecords.outputTokens,
+    })
+    .from(usageRecords)
+    .where(
+      and(
+        eq(usageRecords.tenantId, params.tenantId),
+        gte(usageRecords.createdAt, monthStart)
+      )
+    );
+  const usedThisMonth = monthUsage.reduce(
+    (sum, r) => sum + r.inputTokens + r.outputTokens,
+    0
+  );
+  const tokenLimit = tenantRow?.monthlyTokenLimit ?? 500000;
+  if (tokenLimit > 0 && usedThisMonth >= tokenLimit) {
+    await recordAuditEvent({
+      tenantId: params.tenantId,
+      actorType: 'system',
+      actorId: 'quota_guard',
+      eventType: 'ai_quota_exceeded',
+      resourceType: 'tenant',
+      resourceId: params.tenantId,
+      outcome: 'escalated',
+      correlationId,
+      summary: `Monthly AI token limit (${tokenLimit}) reached (${usedThisMonth} used); routed to human review.`,
+    });
+    return {
+      replyText:
+        'Monthly AI token allowance for this workspace has been reached. A human operator will respond shortly.',
+      factLabel: 'needs_human_review',
+      citations: [],
+      escalated: true,
+      approvalCreatedId: null,
+      leadCreatedId: null,
+      correlationId,
+      inputTokens: 0,
+      outputTokens: 0,
+      providerId: 'quota_guard',
+      model: 'none',
+      templateVersion: AGENT_CONVERSATION_TEMPLATE.version,
+    };
+  }
+
+  // Honest fallback when running locally without GEMINI_API_KEY and using default Gemini provider
+  const activeRoute = aiServiceRouter.getRoute(profileId);
+  if (activeRoute.providerId === 'gemini' && !env.hasGeminiKey) {
+    const prodMatch = await executeScopedTool({
+      tenantId: params.tenantId,
+      currency: params.currency,
+      conversationId: params.conversationId,
+      agentRole,
+      toolName: 'lookup_products',
+      args: { query: params.userMessage.slice(0, 60) },
+      correlationId,
+    });
+    const policyMatch = await executeScopedTool({
+      tenantId: params.tenantId,
+      currency: params.currency,
+      conversationId: params.conversationId,
+      agentRole,
+      toolName: 'lookup_policies',
+      args: { topic: params.userMessage.slice(0, 60) },
+      correlationId,
+    });
+    const fallbackCitations = [
+      ...(prodMatch.citations || []),
+      ...(policyMatch.citations || []),
+    ].slice(0, 4);
+    await recordAuditEvent({
+      tenantId: params.tenantId,
+      actorType: 'system',
+      actorId: 'ai_runtime',
+      eventType: 'ai_provider_unconfigured_fallback',
+      resourceType: 'conversation',
+      resourceId: params.conversationId,
+      outcome: 'escalated',
+      correlationId,
+      summary: 'GEMINI_API_KEY is not configured; returned grounded citations for human review.',
+    });
+    return {
+      replyText:
+        'GEMINI_API_KEY is not configured on the server, so generative synthesis is paused. Grounded database/policy references were retrieved for operator review.',
+      factLabel: 'needs_human_review',
+      citations: fallbackCitations,
+      escalated: false,
+      approvalCreatedId: null,
+      leadCreatedId: null,
+      correlationId,
+      inputTokens: 0,
+      outputTokens: 0,
+      providerId: 'unconfigured',
+      model: activeRoute.model,
+      templateVersion: AGENT_CONVERSATION_TEMPLATE.version,
+    };
+  }
+
   const rendered = renderPromptTemplate(AGENT_CONVERSATION_TEMPLATE, {
     agentRole: agentRole.toUpperCase(),
     tenantName: params.tenantName,
@@ -303,6 +415,20 @@ export async function runGroundedAgentTurn(params: {
   let modelUsed = aiServiceRouter.getRoute(profileId).model;
   let finalReply = '';
 
+  const runStartedAt = Date.now();
+  const [runRecord] = await db
+    .insert(agentRuns)
+    .values({
+      tenantId: params.tenantId,
+      conversationId: params.conversationId,
+      agentRole,
+      providerId,
+      model: modelUsed,
+      status: 'running',
+      correlationId,
+    })
+    .returning();
+
   for (let round = 0; round < 4; round++) {
     const response = await aiServiceRouter.executeTurn({
       profileId,
@@ -352,6 +478,7 @@ export async function runGroundedAgentTurn(params: {
         continue;
       }
 
+      const toolStartedAt = Date.now();
       const result = await executeScopedTool({
         tenantId: params.tenantId,
         currency: params.currency,
@@ -360,6 +487,15 @@ export async function runGroundedAgentTurn(params: {
         toolName: fc.name,
         args: fc.args,
         correlationId,
+      });
+
+      await db.insert(agentToolCalls).values({
+        tenantId: params.tenantId,
+        runId: runRecord.id,
+        toolName: fc.name,
+        argsJson: JSON.stringify(fc.args || {}).slice(0, 500),
+        outcome: 'success',
+        durationMs: Date.now() - toolStartedAt,
       });
 
       if (result.citations) citations.push(...result.citations);
@@ -397,6 +533,18 @@ export async function runGroundedAgentTurn(params: {
     ),
     correlationId,
   });
+
+  await db
+    .update(agentRuns)
+    .set({
+      providerId,
+      model: modelUsed,
+      status: escalated ? 'escalated' : 'completed',
+      latencyMs: Date.now() - runStartedAt,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+    })
+    .where(eq(agentRuns.id, runRecord.id));
 
   const uniqueCitations = Array.from(
     new Map(citations.map((c) => [`${c.source}:${c.ref}`, c])).values()
@@ -601,27 +749,7 @@ async function executeScopedTool(params: {
 
   if (toolName === 'lookup_policies') {
     const topic = String(args.topic || '').trim();
-    const publishedRows = await db
-      .select()
-      .from(knowledgeSources)
-      .where(
-        and(
-          eq(knowledgeSources.tenantId, tenantId),
-          eq(knowledgeSources.status, 'published')
-        )
-      )
-      .orderBy(desc(knowledgeSources.updatedAt));
-
-    const filtered = topic
-      ? publishedRows.filter(
-          (k) =>
-            k.title.toLowerCase().includes(topic.toLowerCase()) ||
-            k.category.toLowerCase().includes(topic.toLowerCase()) ||
-            k.content.toLowerCase().includes(topic.toLowerCase()) ||
-            k.contentAr.includes(topic)
-        )
-      : publishedRows;
-    const finalRows = filtered.length > 0 ? filtered : publishedRows;
+    const finalRows = await retrievePublishedPolicies(tenantId, topic, 6);
 
     await recordAuditEvent({
       tenantId,
@@ -632,7 +760,7 @@ async function executeScopedTool(params: {
       resourceId: topic || 'all_published',
       outcome: 'success',
       correlationId,
-      summary: `Retrieved ${finalRows.length} published store policies`,
+      summary: `Retrieved ${finalRows.length} published store policies via hybrid RAG`,
       metadata: { tool: toolName },
     });
 
@@ -645,7 +773,7 @@ async function executeScopedTool(params: {
       })),
       payload: {
         policies: finalRows.map((k) => ({
-          id: k.id,
+          id: k.sourceId,
           title: k.title,
           titleAr: k.titleAr,
           category: k.category,
@@ -653,6 +781,7 @@ async function executeScopedTool(params: {
           effectiveDate: k.effectiveDate,
           content: k.content,
           contentAr: k.contentAr,
+          relevanceScore: k.score,
         })),
       },
     };

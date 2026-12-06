@@ -4,6 +4,8 @@ import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { memberships, tenants, users } from '../db/schema.ts';
 import { recordAuditEvent } from '../server/audit.ts';
+import { verifyHs256Jwt } from '../server/auth-native.ts';
+import { env } from '../server/env.ts';
 
 export interface AuthUserRecord {
   id: number;
@@ -22,6 +24,7 @@ export interface TenantRecord {
   industry: string;
   currency: string;
   plan: string;
+  subscriptionStatus: string;
   monthlyTokenLimit: number;
   delayThresholdHours: number;
   isSampleData: boolean;
@@ -43,6 +46,42 @@ export interface AuthRequest extends Request {
   membership?: MembershipRecord;
 }
 
+async function verifyBearerToken(
+  token: string
+): Promise<{ uid: string; email: string; displayName: string } | null> {
+  // 1. Native BizMate session JWT
+  const nativePayload = verifyHs256Jwt(token, env.AUTH_SESSION_SECRET);
+  if (nativePayload) {
+    return {
+      uid: nativePayload.sub,
+      email: nativePayload.email,
+      displayName: nativePayload.name,
+    };
+  }
+
+  // 2. Supabase Auth JWT (when SUPABASE_JWT_SECRET is configured)
+  if (env.SUPABASE_JWT_SECRET) {
+    const supaPayload = verifyHs256Jwt(token, env.SUPABASE_JWT_SECRET);
+    if (supaPayload) {
+      return {
+        uid: supaPayload.sub,
+        email: supaPayload.email,
+        displayName: supaPayload.name,
+      };
+    }
+  }
+
+  // 3. Firebase Admin ID Token (when Firebase Admin is configured)
+  if (adminAuth) {
+    const decoded = await adminAuth.verifyIdToken(token);
+    const email = (decoded.email || `${decoded.uid}@user.local`).toLowerCase();
+    const displayName = decoded.name || email.split('@')[0];
+    return { uid: decoded.uid, email, displayName };
+  }
+
+  return null;
+}
+
 export const requireAuth = async (
   req: AuthRequest,
   res: Response,
@@ -59,22 +98,23 @@ export const requireAuth = async (
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const email = (decoded.email || `${decoded.uid}@user.local`).toLowerCase();
-    const displayName = decoded.name || email.split('@')[0];
+    const verified = await verifyBearerToken(token);
+    if (!verified) {
+      return res.status(401).json({ error: 'Unauthorized: Invalid or expired session token' });
+    }
 
     const [upserted] = await db
       .insert(users)
       .values({
-        uid: decoded.uid,
-        email,
-        displayName,
+        uid: verified.uid,
+        email: verified.email,
+        displayName: verified.displayName,
       })
       .onConflictDoUpdate({
         target: users.uid,
         set: {
-          email,
-          displayName,
+          email: verified.email,
+          displayName: verified.displayName,
         },
       })
       .returning();
@@ -89,7 +129,7 @@ export const requireAuth = async (
     };
     return next();
   } catch (error) {
-    console.error('Firebase token verification failed:', error);
+    console.error('Token verification failed:', error);
     return res.status(401).json({ error: 'Unauthorized: Invalid or expired session token' });
   }
 };
@@ -183,6 +223,7 @@ export const requireTenantContext = async (
       industry: row.tenant.industry,
       currency: row.tenant.currency,
       plan: row.tenant.plan,
+      subscriptionStatus: row.tenant.subscriptionStatus,
       monthlyTokenLimit: row.tenant.monthlyTokenLimit,
       delayThresholdHours: row.tenant.delayThresholdHours,
       isSampleData: row.tenant.isSampleData,
