@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Users, Activity, ShieldAlert, Webhook } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { Users, Activity, ShieldAlert, Webhook, Play, Download } from 'lucide-react';
+import { apiRequest, getNativeSessionToken } from '../lib/api';
 import { formatRelativeTime, getCopy } from '../i18n/translations';
+import { BrandIcon } from './BrandSystem';
 import type { Language, TeamMemberItem, UsageRecordItem, WorkspaceSummary } from '../types/bizmate';
 
 interface SettingsViewProps {
@@ -37,17 +38,66 @@ export function SettingsView({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'sales' | 'support' | 'operations'>('support');
   const [webhookOut, setWebhookOut] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<Array<{ id: number; jobType: string; status: string; createdAt: string }>>([]);
+  const [autoMsg, setAutoMsg] = useState<string | null>(null);
 
   const loadSettings = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiRequest<SettingsPayload>('/api/settings/overview', { tenantId });
+      const [res, jobsRes] = await Promise.all([
+        apiRequest<SettingsPayload>('/api/settings/overview', { tenantId }),
+        apiRequest<{ jobs: Array<{ id: number; jobType: string; status: string; createdAt: string }> }>(
+          '/api/automation/jobs',
+          { tenantId }
+        ).catch(() => ({ jobs: [] })),
+      ]);
       setData(res);
+      setJobs(jobsRes.jobs);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load settings');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRunAutomation = async () => {
+    setAutoMsg(null);
+    try {
+      const res = await apiRequest<{ delayedFlagged: number; processedJobs: number }>(
+        '/api/automation/run',
+        { method: 'POST', tenantId }
+      );
+      setAutoMsg(
+        lang === 'ar'
+          ? `تم فحص التأخيرات (${res.delayedFlagged}) ومعالجة (${res.processedJobs}) مهام.`
+          : `Scanned delayed orders (${res.delayedFlagged} flagged), processed ${res.processedJobs} queued jobs.`
+      );
+      await loadSettings();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Automation run failed');
+    }
+  };
+
+  const handleExportAuditCsv = async () => {
+    try {
+      const token = getNativeSessionToken();
+      const resp = await fetch('/api/audit/export', {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'X-Tenant-Id': String(tenantId),
+        },
+      });
+      if (!resp.ok) throw new Error('Export failed');
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bizmate-audit-${data?.tenant.slug || tenantId}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to export audit CSV');
     }
   };
 
@@ -203,6 +253,52 @@ export function SettingsView({
           </form>
         )}
       </section>
+
+      {(data.currentRole === 'owner' || data.currentRole === 'admin') && (
+        <section className="bg-white dark:bg-[#111A2E] border border-[#DCE3EE] dark:border-[#1E2B45] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold text-sm flex items-center gap-2">
+              <BrandIcon name="automation-center" className="w-4 h-4" useAccent />
+              <span>{lang === 'ar' ? 'مركز الأتمتة والمهام الخلفية (Green Queue)' : 'Automation Center & Native Job Queue'}</span>
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleRunAutomation}
+                className="inline-flex items-center gap-1.5 min-h-[2.75em] px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#059669] dark:bg-[#10B981] text-white dark:text-[#0B1020] cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'تشغيل فحص التأخيرات والطابور' : 'Run Delay Scan & Queue'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportAuditCsv}
+                className="inline-flex items-center gap-1.5 min-h-[2.75em] px-3.5 py-2 text-xs font-semibold rounded-lg border border-[#DCE3EE] dark:border-[#1E2B45] cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{lang === 'ar' ? 'تصدير سجل التدقيق CSV' : 'Export Audit CSV'}</span>
+              </button>
+            </div>
+          </div>
+          {autoMsg && (
+            <p className="text-xs p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+              {autoMsg}
+            </p>
+          )}
+          <div className="text-xs text-[#65728A] dark:text-[#A6B2C8]">
+            {jobs.length === 0
+              ? lang === 'ar'
+                ? 'لا توجد مهام في الطابور حاليًا.'
+                : 'No background automation jobs recorded yet.'
+              : jobs.slice(0, 5).map((j) => (
+                  <div key={j.id} className="py-1 flex justify-between border-b border-[#DCE3EE]/60 dark:border-[#1E2B45]/60 font-mono" dir="ltr">
+                    <span>#{j.id} · {j.jobType}</span>
+                    <span>{j.status}</span>
+                  </div>
+                ))}
+          </div>
+        </section>
+      )}
 
       {(data.currentRole === 'owner' || data.currentRole === 'admin') && (
         <section className="bg-white dark:bg-[#111A2E] border border-[#DCE3EE] dark:border-[#1E2B45] rounded-xl p-5 space-y-3">

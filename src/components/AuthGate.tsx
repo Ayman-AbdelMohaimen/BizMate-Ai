@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { Sun, Moon, Globe, Lock } from 'lucide-react';
+import { Sun, Moon, Globe, Lock, AlertTriangle } from 'lucide-react';
 import { auth, googleAuthProvider, isFirebaseConfigured } from '../lib/firebase';
 import { apiRequest, setNativeSessionToken } from '../lib/api';
 import { getCopy } from '../i18n/translations';
@@ -29,6 +29,19 @@ export function AuthGate({
   const [displayName, setDisplayName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missingEnv, setMissingEnv] = useState<string[]>([]);
+
+  useEffect(() => {
+    apiRequest<{ dbConfigured?: boolean; missingEnv?: string[] }>('/api/auth/providers', {
+      skipAuth: true,
+    })
+      .then((res) => {
+        if (res.dbConfigured === false || (res.missingEnv && res.missingEnv.length > 0)) {
+          setMissingEnv(res.missingEnv || ['DATABASE_URL']);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleNativeSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -183,6 +196,25 @@ export function AuthGate({
                 ? 'سيتم تهيئة مساحتي عمل معزولتين لمتاجر إلكترونيات تلقائياً عند أول تسجيل دخول.'
                 : 'Two isolated electronics retailer workspaces are automatically provisioned on your first sign-in.'}
             </p>
+
+            {missingEnv.length > 0 && (
+              <div
+                role="status"
+                className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300 space-y-1"
+              >
+                <div className="font-semibold flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'يلزم استكمال متغيرات البيئة على السيرفر'
+                      : 'Server Environment Setup Required'}
+                  </span>
+                </div>
+                <div className="font-mono" dir="ltr">
+                  Missing: {missingEnv.join(', ')}
+                </div>
+              </div>
+            )}
 
             {error && (
               <div

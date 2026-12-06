@@ -349,4 +349,29 @@ describe('BizMate AI Multi-Tenant API, RLS, Approvals, Webhooks & AI Grounding',
     expect(toolCalls.some((t) => t.toolName === 'lookup_products')).toBe(true);
     expect(toolCalls.some((t) => t.toolName === 'lookup_policies')).toBe(true);
   });
+
+  it('runs automation SLA scan + queue worker and exports redacted audit CSV', async () => {
+    const runRes = await request(app)
+      .post('/api/automation/run')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .set('X-Tenant-Id', String(tenantAId));
+    expect(runRes.status).toBe(200);
+    expect(typeof runRes.body.processedJobs).toBe('number');
+    expect(runRes.body.processedJobs).toBeGreaterThanOrEqual(1);
+
+    const jobsRes = await request(app)
+      .get('/api/automation/jobs')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .set('X-Tenant-Id', String(tenantAId));
+    expect(jobsRes.status).toBe(200);
+    expect(jobsRes.body.jobs.some((j: { status: string }) => j.status === 'completed')).toBe(true);
+
+    const exportRes = await request(app)
+      .get('/api/audit/export')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .set('X-Tenant-Id', String(tenantAId));
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers['content-type']).toContain('text/csv');
+    expect(exportRes.text).toContain('id,created_at,actor_type');
+  });
 });

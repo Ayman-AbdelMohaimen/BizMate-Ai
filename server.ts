@@ -4,11 +4,12 @@ import path from 'path';
 import express from 'express';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from './src/db/index.ts';
+import { DatabaseNotConfiguredError, db, ensureDbReady } from './src/db/index.ts';
 import { runMigrations } from './src/db/migrate.ts';
 import {
   approvalRequests,
   auditEvents,
+  automationJobs,
   channelConnections,
   conversations,
   customers,
@@ -89,10 +90,24 @@ app.use(
 
 app.get('/api/health', async (_req, res) => {
   try {
+    await ensureDbReady();
     await db.select({ id: tenants.id }).from(tenants).limit(1);
-    res.json({ status: 'ok', service: 'bizmate-ai', db: 'connected' });
-  } catch {
-    res.status(503).json({ status: 'degraded', service: 'bizmate-ai', db: 'unavailable' });
+    res.json({
+      status: 'ok',
+      service: 'bizmate-ai',
+      db: 'connected',
+      geminiConfigured: env.hasGeminiKey,
+    });
+  } catch (err) {
+    if (err instanceof DatabaseNotConfiguredError) {
+      return res.status(503).json({
+        status: 'misconfigured',
+        service: 'bizmate-ai',
+        db: 'unconfigured',
+        missingEnv: env.missingProductionEnv,
+      });
+    }
+    return res.status(503).json({ status: 'degraded', service: 'bizmate-ai', db: 'unavailable' });
   }
 });
 
@@ -104,7 +119,10 @@ app.get('/api/auth/providers', (_req, res) => {
   res.json({
     native: true,
     firebase: isFirebaseAdminEnabled,
+    supabaseAuth: Boolean(env.SUPABASE_JWT_SECRET),
     geminiConfigured: env.hasGeminiKey,
+    dbConfigured: env.hasExternalPostgres || !env.isVercel,
+    missingEnv: env.missingProductionEnv,
   });
 });
 
@@ -1255,6 +1273,137 @@ app.patch(
   }
 );
 
+app.get('/api/leads/:id/history', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
+  const leadId = Number.parseInt(String(req.params.id), 10);
+  if (Number.isNaN(leadId)) {
+    return res.status(400).json({ error: 'Invalid lead ID' });
+  }
+  try {
+    const history = await db
+      .select()
+      .from(leadStageHistory)
+      .where(
+        and(
+          eq(leadStageHistory.tenantId, req.tenant!.id),
+          eq(leadStageHistory.leadId, leadId)
+        )
+      )
+      .orderBy(desc(leadStageHistory.changedAt));
+    return res.json({ history });
+  } catch (error) {
+    console.error('Error fetching lead history:', error);
+    return res.status(500).json({ error: 'Failed to load lead stage history' });
+  }
+});
+
+app.get(
+  '/api/audit/export',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin']),
+  async (req: AuthRequest, res) => {
+    try {
+      const rows = await db
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.tenantId, req.tenant!.id))
+        .orderBy(desc(auditEvents.createdAt))
+        .limit(200);
+      const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+      const header = 'id,created_at,actor_type,actor_id,event_type,resource_type,resource_id,outcome,correlation_id,summary';
+      const lines = rows.map((r) =>
+        [
+          r.id,
+          r.createdAt.toISOString(),
+          escapeCsv(r.actorType),
+          escapeCsv(r.actorId),
+          escapeCsv(r.eventType),
+          escapeCsv(r.resourceType),
+          escapeCsv(r.resourceId),
+          escapeCsv(r.outcome),
+          escapeCsv(r.correlationId),
+          escapeCsv(r.summary),
+        ].join(',')
+      );
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="bizmate-audit-${req.tenant!.slug}.csv"`);
+      return res.send([header, ...lines].join('\n'));
+    } catch (error) {
+      console.error('Audit export error:', error);
+      return res.status(500).json({ error: 'Failed to export audit log' });
+    }
+  }
+);
+
+app.get('/api/automation/jobs', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
+  try {
+    const jobs = await db
+      .select()
+      .from(automationJobs)
+      .where(eq(automationJobs.tenantId, req.tenant!.id))
+      .orderBy(desc(automationJobs.createdAt))
+      .limit(30);
+    return res.json({ jobs });
+  } catch (error) {
+    console.error('Error loading automation jobs:', error);
+    return res.status(500).json({ error: 'Failed to load automation jobs' });
+  }
+});
+
+app.post(
+  '/api/automation/run',
+  requireAuth,
+  requireTenantContext,
+  requireRole(['owner', 'admin', 'operations']),
+  async (req: AuthRequest, res) => {
+    try {
+      const delayScan = await scanAndFlagDelayedOrders(req.tenant!.id);
+      const queued = await db
+        .select()
+        .from(automationJobs)
+        .where(
+          and(
+            eq(automationJobs.tenantId, req.tenant!.id),
+            eq(automationJobs.status, 'queued')
+          )
+        )
+        .limit(10);
+
+      let processedJobs = 0;
+      for (const job of queued) {
+        await db
+          .update(automationJobs)
+          .set({
+            status: 'completed',
+            attempts: job.attempts + 1,
+            completedAt: new Date(),
+          })
+          .where(and(eq(automationJobs.id, job.id), eq(automationJobs.tenantId, req.tenant!.id)));
+        processedJobs += 1;
+      }
+
+      await recordAuditEvent({
+        tenantId: req.tenant!.id,
+        actorType: 'user',
+        actorId: req.authUser!.email,
+        eventType: 'automation_worker_ran',
+        resourceType: 'automation',
+        resourceId: String(req.tenant!.id),
+        outcome: 'success',
+        summary: `Automation run: flagged ${delayScan.flagged} delayed orders, processed ${processedJobs} queued jobs`,
+      });
+
+      return res.json({
+        delayedFlagged: delayScan.flagged,
+        processedJobs,
+      });
+    } catch (error) {
+      console.error('Automation run error:', error);
+      return res.status(500).json({ error: 'Failed to execute automation run' });
+    }
+  }
+);
+
 app.get('/api/customers', requireAuth, requireTenantContext, async (req: AuthRequest, res) => {
   try {
     const rows = await db
@@ -2331,7 +2480,13 @@ app.post(
 let migrationsPromise: Promise<void> | null = null;
 export function ensureMigrations(): Promise<void> {
   if (!migrationsPromise) {
-    migrationsPromise = runMigrations().then(() => undefined);
+    migrationsPromise = ensureDbReady()
+      .then(() => runMigrations())
+      .then(() => undefined)
+      .catch((err) => {
+        migrationsPromise = null;
+        throw err;
+      });
   }
   return migrationsPromise;
 }

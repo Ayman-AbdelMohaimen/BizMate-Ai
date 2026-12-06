@@ -26,43 +26,47 @@ if (!parsed.success) {
 }
 
 const raw = parsed.data;
+const hasExternalPostgres = Boolean(
+  raw.DATABASE_URL.trim() || (raw.SQL_HOST.trim() && raw.SQL_USER.trim() && raw.SQL_DB_NAME.trim())
+);
+const isVercel = Boolean(process.env.VERCEL);
 
-if (raw.NODE_ENV === 'production') {
-  if (!raw.DATABASE_URL && (!raw.SQL_HOST || !raw.SQL_USER || !raw.SQL_DB_NAME)) {
-    throw new Error('Production requires DATABASE_URL or SQL_HOST/SQL_USER/SQL_DB_NAME');
+const missingProductionEnv: string[] = [];
+if (raw.NODE_ENV === 'production' || isVercel) {
+  if (!hasExternalPostgres) {
+    missingProductionEnv.push('DATABASE_URL');
   }
   if (raw.AUTH_SESSION_SECRET.length < 32) {
-    throw new Error('Production requires AUTH_SESSION_SECRET (>= 32 characters)');
+    missingProductionEnv.push('AUTH_SESSION_SECRET');
   }
   if (raw.WEBHOOK_SIGNING_SALT.length < 32) {
-    throw new Error('Production requires WEBHOOK_SIGNING_SALT (>= 32 characters)');
+    missingProductionEnv.push('WEBHOOK_SIGNING_SALT');
   }
 }
 
-// Ephemeral dev-only secrets when unset so dev/test runs remain deterministic within process
-const devFallbackSession = crypto
+// Deterministic fallback only when explicit secret is absent so module load never crashes serverless boot
+const fallbackSession = crypto
   .createHash('sha256')
-  .update(`bizmate-dev-session:${process.cwd()}`)
+  .update(`bizmate-fallback-session:${process.cwd()}`)
   .digest('hex');
 
-const devFallbackWebhook = crypto
+const fallbackWebhook = crypto
   .createHash('sha256')
-  .update(`bizmate-dev-webhook:${process.cwd()}`)
+  .update(`bizmate-fallback-webhook:${process.cwd()}`)
   .digest('hex');
 
-if (raw.NODE_ENV !== 'test') {
-  if (!raw.AUTH_SESSION_SECRET) {
-    console.warn('[env] AUTH_SESSION_SECRET not set — using deterministic development fallback.');
-  }
-  if (!raw.WEBHOOK_SIGNING_SALT) {
-    console.warn('[env] WEBHOOK_SIGNING_SALT not set — using deterministic development fallback.');
-  }
+if (raw.NODE_ENV !== 'test' && missingProductionEnv.length > 0) {
+  console.warn(
+    `[env] Missing recommended production env vars: ${missingProductionEnv.join(', ')}`
+  );
 }
 
 export const env = {
   ...raw,
-  AUTH_SESSION_SECRET: raw.AUTH_SESSION_SECRET || devFallbackSession,
-  WEBHOOK_SIGNING_SALT: raw.WEBHOOK_SIGNING_SALT || devFallbackWebhook,
-  hasExternalPostgres: Boolean(raw.DATABASE_URL || (raw.SQL_HOST && raw.SQL_USER && raw.SQL_DB_NAME)),
+  AUTH_SESSION_SECRET: raw.AUTH_SESSION_SECRET || fallbackSession,
+  WEBHOOK_SIGNING_SALT: raw.WEBHOOK_SIGNING_SALT || fallbackWebhook,
+  hasExternalPostgres,
+  isVercel,
+  missingProductionEnv,
   hasGeminiKey: Boolean(raw.GEMINI_API_KEY.trim()),
 };
