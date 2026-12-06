@@ -1,26 +1,18 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import {
-  LayoutDashboard,
-  Bot,
-  Users,
-  ShoppingBag,
-  Package,
-  BookOpen,
-  ShieldCheck,
-  Settings,
-  Sun,
-  Moon,
-  Globe,
-  LogOut,
-  Menu,
-  X,
-} from 'lucide-react';
+import { Sun, Moon, Globe, LogOut, Menu, X, Command } from 'lucide-react';
 import { auth } from './lib/firebase';
 import { apiRequest, getNativeSessionToken, setNativeSessionToken } from './lib/api';
 import { getCopy } from './i18n/translations';
 import { AuthGate } from './components/AuthGate';
 import { OverviewView } from './components/OverviewView';
+import {
+  BizMateMark,
+  BrandIcon,
+  CopilotCompanionCard,
+  type BrandIconName,
+  type CopilotState,
+} from './components/BrandSystem';
 import type {
   AuthUser,
   DashboardPayload,
@@ -30,7 +22,6 @@ import type {
   WorkspaceSummary,
 } from './types/bizmate';
 
-// Green Code Pillar 4: Lazy-load non-primary views
 const AIWorkspaceView = lazy(() =>
   import('./components/AIWorkspaceView').then((m) => ({ default: m.AIWorkspaceView }))
 );
@@ -53,15 +44,15 @@ const SettingsView = lazy(() =>
   import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
 );
 
-const NAV_ITEMS: Array<{ id: NavSection; icon: typeof LayoutDashboard }> = [
-  { id: 'overview', icon: LayoutDashboard },
-  { id: 'workspace', icon: Bot },
-  { id: 'leads', icon: Users },
-  { id: 'orders', icon: ShoppingBag },
-  { id: 'products', icon: Package },
-  { id: 'knowledge', icon: BookOpen },
-  { id: 'approvals', icon: ShieldCheck },
-  { id: 'settings', icon: Settings },
+const NAV_ITEMS: Array<{ id: NavSection; icon: BrandIconName }> = [
+  { id: 'overview', icon: 'dashboard-grid' },
+  { id: 'workspace', icon: 'ai-copilot' },
+  { id: 'leads', icon: 'leads-pipeline' },
+  { id: 'orders', icon: 'orders-receipt' },
+  { id: 'products', icon: 'products-catalog' },
+  { id: 'knowledge', icon: 'business-insights' },
+  { id: 'approvals', icon: 'approvals-shield' },
+  { id: 'settings', icon: 'settings-gear' },
 ];
 
 export default function App() {
@@ -80,6 +71,8 @@ export default function App() {
   const [activeTenantId, setActiveTenantId] = useState<number | null>(null);
   const [section, setSection] = useState<NavSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
 
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [dashLoading, setDashLoading] = useState(false);
@@ -97,6 +90,19 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     window.localStorage.setItem('bm_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const loadSession = useCallback(async () => {
     try {
@@ -197,10 +203,20 @@ export default function App() {
     setDashboard(null);
   };
 
+  const copilotState: CopilotState = useMemo(() => {
+    if (dashLoading) return 'thinking';
+    if (!dashboard) return 'greeting';
+    if (dashboard.kpis.pendingApprovalsCount > 0 || dashboard.kpis.delayedOrdersCount > 0) {
+      return 'escalation';
+    }
+    return 'success';
+  }, [dashLoading, dashboard]);
+
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F5F7FA] dark:bg-[#0B1020] text-[#172033] dark:text-[#F3F6FC] text-sm">
-        {t.common.loading}
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#F8FAFC] dark:bg-[#060714] text-[#0F172A] dark:text-[#F8FAFC] text-sm">
+        <BizMateMark size={44} />
+        <span>{t.common.loading}</span>
       </div>
     );
   }
@@ -218,15 +234,14 @@ export default function App() {
   }
 
   const activeWorkspace = workspaces.find((w) => w.tenantId === activeTenantId) || workspaces[0];
+  const pendingCount = dashboard?.kpis.pendingApprovalsCount ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] dark:bg-[#0B1020] text-[#172033] dark:text-[#F3F6FC] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#060714] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col lg:flex-row">
       {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-white dark:bg-[#111A2E] border-b border-[#DCE3EE] dark:border-[#1E2B45] px-4 py-3 flex items-center justify-between gap-2">
+      <header className="lg:hidden sticky top-0 z-30 bg-white/95 dark:bg-[#0A0D1E]/95 backdrop-blur border-b border-[#DCE3EE] dark:border-[#1E2B45] px-4 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-bold text-sm">
-          <span className="w-7 h-7 rounded-lg bg-[#7C3AED] text-white grid place-items-center text-xs font-extrabold">
-            B
-          </span>
+          <BizMateMark size={28} />
           <span>{t.brand}</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -261,30 +276,43 @@ export default function App() {
       <aside
         className={`${
           mobileMenuOpen ? 'block' : 'hidden'
-        } lg:block w-full lg:w-64 shrink-0 bg-white dark:bg-[#111A2E] border-b lg:border-b-0 lg:border-e border-[#DCE3EE] dark:border-[#1E2B45] p-4 flex flex-col justify-between gap-6`}
+        } lg:flex w-full lg:w-64 shrink-0 bg-white dark:bg-[#0A0D1E] border-b lg:border-b-0 lg:border-e border-[#DCE3EE] dark:border-[#1E2B45] p-4 flex-col justify-between gap-5`}
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="hidden lg:flex items-center justify-between">
-            <div className="flex items-center gap-2.5 font-bold text-base">
-              <span className="w-7 h-7 rounded-lg bg-[#7C3AED] text-white grid place-items-center text-xs font-extrabold">
-                B
-              </span>
-              <span>{t.brand}</span>
+            <div className="flex items-center gap-2.5">
+              <BizMateMark size={32} />
+              <div>
+                <div className="font-extrabold text-sm leading-tight tracking-tight">{t.brand}</div>
+                <div className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                  {lang === 'ar' ? 'مساعد الأعمال الذكي' : 'Business Copilot'}
+                </div>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              title="Quick Jump (Ctrl+K)"
+              className="p-1.5 rounded-lg border border-[#DCE3EE] dark:border-[#1E2B45] text-[#64748B] hover:text-[#22D3EE] transition-colors cursor-pointer"
+            >
+              <Command className="w-3.5 h-3.5" />
+            </button>
           </div>
 
+          <CopilotCompanionCard state={copilotState} lang={lang} compact />
+
           {/* Workspace Selector */}
-          <div className="p-3 rounded-xl bg-[#EEF2F7] dark:bg-[#0B1020] border border-[#DCE3EE] dark:border-[#1E2B45] space-y-1.5">
-            <label className="block text-[11px] font-medium text-[#65728A] dark:text-[#A6B2C8]">
-              {t.workspaceLabel} · {activeWorkspace?.role}
+          <div className="p-3 rounded-xl bg-[#F1F5F9] dark:bg-[#11162F] border border-[#DCE3EE] dark:border-[#1E2B45] space-y-1">
+            <label className="block text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+              {t.workspaceLabel} · <span className="text-violet-600 dark:text-cyan-400 font-semibold">{activeWorkspace?.role}</span>
             </label>
             <select
               value={activeTenantId}
               onChange={(e) => setActiveTenantId(Number(e.target.value))}
-              className="w-full min-h-[2.5em] text-xs font-semibold bg-transparent focus:outline-none cursor-pointer"
+              className="w-full min-h-[2.4em] text-xs font-semibold bg-transparent focus:outline-none cursor-pointer"
             >
               {workspaces.map((ws) => (
-                <option key={ws.tenantId} value={ws.tenantId} className="bg-white dark:bg-[#111A2E]">
+                <option key={ws.tenantId} value={ws.tenantId} className="bg-white dark:bg-[#11162F]">
                   {lang === 'ar' && ws.nameAr ? ws.nameAr : ws.name}
                 </option>
               ))}
@@ -293,7 +321,7 @@ export default function App() {
 
           {/* Navigation */}
           <nav className="space-y-1" aria-label="Primary Navigation">
-            {NAV_ITEMS.map(({ id, icon: Icon }) => {
+            {NAV_ITEMS.map(({ id, icon }) => {
               const active = section === id;
               return (
                 <button
@@ -303,26 +331,33 @@ export default function App() {
                     setSection(id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full min-h-[2.75em] px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  className={`w-full min-h-[2.75em] px-3 py-2 rounded-xl text-sm font-medium flex items-center justify-between gap-2 transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#059669]/12 dark:bg-[#10B981]/15 text-[#059669] dark:text-[#10B981] font-semibold'
-                      : 'text-[#65728A] dark:text-[#A6B2C8] hover:bg-[#EEF2F7] dark:hover:bg-[#18243A] hover:text-[#172033] dark:hover:text-white'
+                      ? 'bg-violet-600/12 dark:bg-violet-500/18 text-violet-700 dark:text-cyan-300 font-semibold border border-violet-500/30'
+                      : 'text-[#475569] dark:text-[#94A3B8] hover:bg-[#F1F5F9] dark:hover:bg-[#11162F] hover:text-[#0F172A] dark:hover:text-white border border-transparent'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t.nav[id]}</span>
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <BrandIcon name={icon} className="w-4 h-4" useAccent={active} />
+                    <span className="truncate">{t.nav[id]}</span>
+                  </span>
+                  {id === 'approvals' && pendingCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300 tabular-nums">
+                      {pendingCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </nav>
         </div>
 
-        <div className="hidden lg:block space-y-2 pt-4 border-t border-[#DCE3EE] dark:border-[#1E2B45]">
+        <div className="hidden lg:block space-y-2 pt-3 border-t border-[#DCE3EE] dark:border-[#1E2B45]">
           <div className="flex gap-2">
             <button
               type="button"
               onClick={toggleLang}
-              className="flex-1 min-h-[2.75em] px-2.5 rounded-lg border border-[#DCE3EE] dark:border-[#1E2B45] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 min-h-[2.75em] px-2.5 rounded-xl border border-[#DCE3EE] dark:border-[#1E2B45] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:border-violet-500/40 transition-colors cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5" />
               <span>{lang === 'en' ? 'العربية' : 'English'}</span>
@@ -331,7 +366,7 @@ export default function App() {
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="min-w-[2.75em] min-h-[2.75em] grid place-items-center rounded-lg border border-[#DCE3EE] dark:border-[#1E2B45] cursor-pointer"
+              className="min-w-[2.75em] min-h-[2.75em] grid place-items-center rounded-xl border border-[#DCE3EE] dark:border-[#1E2B45] hover:border-violet-500/40 transition-colors cursor-pointer"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -339,7 +374,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full min-h-[2.75em] px-3 rounded-lg border border-[#DCE3EE] dark:border-[#1E2B45] text-xs font-medium text-[#65728A] dark:text-[#A6B2C8] hover:text-red-500 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full min-h-[2.75em] px-3 rounded-xl border border-[#DCE3EE] dark:border-[#1E2B45] text-xs font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-red-500 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>{t.signOut}</span>
@@ -350,12 +385,19 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-5">
         {activeWorkspace?.isSampleData && (
-          <div className="px-3.5 py-2 rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/10 text-xs text-[#0891B2] dark:text-[#22D3EE]">
-            {t.sampleDataBanner}
+          <div className="px-3.5 py-2 rounded-xl border border-[#22D3EE]/30 bg-[#22D3EE]/10 text-xs text-[#0891B2] dark:text-[#22D3EE] flex items-center justify-between gap-2">
+            <span>{t.sampleDataBanner}</span>
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#22D3EE]/30 text-[11px] font-mono cursor-pointer"
+            >
+              Ctrl+K
+            </button>
           </div>
         )}
 
-        <Suspense fallback={<p className="text-sm text-[#65728A]">{t.common.loading}</p>}>
+        <Suspense fallback={<p className="text-sm text-[#64748B]">{t.common.loading}</p>}>
           {section === 'overview' && (
             <OverviewView
               data={dashboard}
@@ -414,6 +456,47 @@ export default function App() {
           )}
         </Suspense>
       </main>
+
+      {/* Quick Command Jump Modal (Ctrl+K Micro-option) */}
+      {cmdOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bm-glass-card rounded-2xl p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <input
+              autoFocus
+              type="search"
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+              placeholder={lang === 'ar' ? 'انتقل إلى شاشة...' : 'Jump to module...'}
+              className="w-full min-h-[2.75em] px-3 py-2 text-sm rounded-xl border border-[#DCE3EE] dark:border-[#1E2B45] bg-[#F8FAFC] dark:bg-[#060714] focus:outline-none focus:border-cyan-400"
+            />
+            <div className="space-y-1 max-h-64 overflow-y-auto">
+              {NAV_ITEMS.filter((item) =>
+                t.nav[item.id].toLowerCase().includes(cmdQuery.trim().toLowerCase())
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSection(item.id);
+                    setCmdOpen(false);
+                    setCmdQuery('');
+                  }}
+                  className="w-full min-h-[2.75em] px-3 py-2 rounded-xl text-sm flex items-center gap-2.5 hover:bg-violet-500/15 text-start cursor-pointer"
+                >
+                  <BrandIcon name={item.icon} className="w-4 h-4" useAccent />
+                  <span>{t.nav[item.id]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

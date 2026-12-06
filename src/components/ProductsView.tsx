@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Plus, Upload, Tag, AlertTriangle, Check } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatMoney, formatRelativeTime, getCopy } from '../i18n/translations';
+import { CopyChip } from './BrandSystem';
 import type { Language, ProductItem } from '../types/bizmate';
 
 interface ProductsViewProps {
@@ -300,8 +301,8 @@ export function ProductsView({ tenantId, currency, lang, onDataMutated }: Produc
               {filtered.map((p) => {
                 const isLow = p.stockQty <= p.reorderPoint;
                 return (
-                  <tr key={p.id}>
-                    <td className="p-3 font-mono text-xs" dir="ltr">{p.sku}</td>
+                  <tr key={p.id} className="hover:bg-[#F8FAFC] dark:hover:bg-[#182042]/40 transition-colors">
+                    <td className="p-3" dir="ltr"><CopyChip value={p.sku} /></td>
                     <td className="p-3">
                       <div className="font-medium">{lang === 'ar' && p.nameAr ? p.nameAr : p.name}</div>
                       <div className="text-xs text-[#65728A] dark:text-[#A6B2C8]">{p.category}</div>

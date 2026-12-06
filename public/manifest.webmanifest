@@ -9,6 +9,12 @@
   "theme_color": "#7C3AED",
   "icons": [
     {
+      "src": "/brand/bizmate-icon-color.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "/assets/aistudio/BizMate_AI_Matrix_1_4a65e6e1.png",
       "sizes": "192x192",
       "type": "image/png",

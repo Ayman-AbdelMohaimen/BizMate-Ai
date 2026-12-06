@@ -9,7 +9,7 @@
 - `package.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `vercel.json`, `.env.example`, `.gitignore`
 - `server.ts` & `api/index.ts` — Modular Express API server + Vercel Serverless adapter + Vite dev middleware + production static host + rate limiting + security headers.
 - `index.html`, `src/main.tsx`, `src/App.tsx`, `src/index.css` — React 18 SPA shell with `React.lazy` views, AR RTL / EN LTR switching, Dark/Light themes, and PWA service worker registration.
-- `public/manifest.webmanifest`, `public/sw.js` — Lightweight Green Code PWA manifest & shell cache.
+- `public/manifest.webmanifest`, `public/sw.js`, `public/brand/` — Lightweight Green Code PWA manifest, shell cache, official Copilot Helmet logos (`bizmate-icon-color.svg`), and 4 character state PNGs (`01..04`).
 
 ## 2. Server Modules (`src/server/`, `src/middleware/`, `src/db/`)
 - `src/server/env.ts` — Zod environment validation (supports external Postgres/Supabase or local PGlite fallback).
@@ -22,6 +22,7 @@
 - `src/server/audit.ts`, `src/server/seed-tenant.ts` — Canonical SHA-256 `hashPayload`, secret-redacted `recordAuditEvent`, and pilot store seeding.
 
 ## 3. Frontend Modules (`src/components/`, `src/i18n/`, `src/lib/`, `src/types/`)
+- `src/components/BrandSystem.tsx` — Official 28-icon SVG system (`BrandIcon`), `BizMateMark`, `CopilotCompanionCard` (dynamic character states), and `CopyChip`.
 - `src/components/AuthGate.tsx` — Email/password Sign In & Registration + optional Google Sign-In.
 - `src/components/OverviewView.tsx` — Live PostgreSQL KPIs, 7-day trend chart, delays, approvals, and AI executive briefing.
 - `src/components/AIWorkspaceView.tsx` — Multi-agent chat, supervised drafts, source citations, and one-click human handoff.

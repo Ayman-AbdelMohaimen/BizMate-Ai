@@ -34,6 +34,18 @@ test.describe('BizMate AI E2E — All Screens, RTL/LTR, Dark/Light & Mobile 320p
       timeout: 20000,
     });
 
+    // Verify Brand Kit Copilot Avatar & Logo render with valid image dimensions
+    const copilotLoaded = await page.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('img[src*="/brand/"]')) as HTMLImageElement[];
+      return imgs.length > 0 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+    });
+    expect(copilotLoaded).toBe(true);
+
+    // Verify Ctrl+K Quick Command Jump micro-option
+    await page.keyboard.press('Control+k');
+    await expect(page.getByPlaceholder('Jump to module...')).toBeVisible();
+    await page.keyboard.press('Escape');
+
     // 3. Visit all 8 modules in English LTR
     const enNavExpectations: Array<[string, string]> = [
       ['AI Workspace', 'AI Workspace'],

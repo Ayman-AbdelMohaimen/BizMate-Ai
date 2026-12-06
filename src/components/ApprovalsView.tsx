@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Check, X, History } from 'lucide-react';
+import { Check, X, History } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatRelativeTime, getCopy } from '../i18n/translations';
+import { BrandIcon, CopyChip } from './BrandSystem';
 import type { ApprovalItem, AuditEventItem, Language } from '../types/bizmate';
 
 interface ApprovalsViewProps {
@@ -133,10 +134,10 @@ export function ApprovalsView({ tenantId, role, lang, onDataMutated }: Approvals
       ) : (
         <div className="space-y-3">
           {activeList.map((apr) => (
-            <article key={apr.id} className="bg-white dark:bg-[#111A2E] border border-[#DCE3EE] dark:border-[#1E2B45] rounded-xl p-5 space-y-3">
+            <article key={apr.id} className="bm-surface bm-card-interactive rounded-xl p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
+                  <BrandIcon name="human-approval" className="w-5 h-5 mt-0.5" useAccent />
                   <div>
                     <h2 className="font-semibold text-sm">{apr.resourceLabel} · <span className="font-mono text-xs">{apr.actionType}</span></h2>
                     <p className="text-sm text-[#172033] dark:text-[#E2E8F0] mt-0.5">{apr.impactSummary}</p>
@@ -149,9 +150,9 @@ export function ApprovalsView({ tenantId, role, lang, onDataMutated }: Approvals
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DCE3EE] dark:border-[#1E2B45] text-xs text-[#65728A] dark:text-[#A6B2C8]">
-                <div className="space-x-3 rtl:space-x-reverse font-mono" dir="ltr">
+                <div className="flex flex-wrap items-center gap-2 font-mono" dir="ltr">
                   <span>{t.approvalsView.requestedBy}: {apr.requestedByAgent}</span>
-                  <span>{t.approvalsView.payloadHash}: {apr.payloadHash.slice(0, 14)}...</span>
+                  <CopyChip value={apr.payloadHash} label={`SHA256: ${apr.payloadHash.slice(0, 12)}...`} />
                   <span>{t.approvalsView.expires}: {formatRelativeTime(apr.expiresAt, lang)}</span>
                 </div>
 
