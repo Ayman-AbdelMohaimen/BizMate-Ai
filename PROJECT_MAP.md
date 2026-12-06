@@ -30,5 +30,6 @@
 
 ## 4. Tests & Documentation
 - `tests/unit/security-and-ai.test.ts` (7 tests), `tests/integration/bizmate-e2e-api.test.ts` (8 tests), and `tests/e2e/app.spec.ts` (Playwright Chrome E2E across all 8 screens, EN LTR / AR RTL, Dark/Light, 320px mobile).
-- `Docs/` (`01`–`06`, `architecture.md`, `database-design.md`, `security-model.md`, `ai-architecture.md`, `testing-strategy.md`, `implementation-plan.md`, `implementation-status.md`, `decisions/ADR-001`–`005`).
+- `Docs/` (`01`–`06`, `architecture.md`, `database-design.md`, `security-model.md`, `ai-architecture.md`, `testing-strategy.md`, `implementation-plan.md`, `implementation-status.md`, `vercel-deployment.md`, `decisions/ADR-001`–`005`).
+- `.github/workflows/ci.yml` — Automated GitHub Actions CI (`typecheck` + `vitest` + `vite build`).
 - `BizMate-AI-Brand-Kit/`, `Production & Markiting/`, `bizmate-landing.html`.
