@@ -1,9 +1,9 @@
 import {
-  FunctionDeclaration,
   GoogleGenAI,
   ThinkingLevel,
   Type,
   type Content,
+  type FunctionDeclaration,
   type Schema,
 } from '@google/genai';
 import type {
